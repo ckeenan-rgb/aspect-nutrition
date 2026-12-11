@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useStore } from '../store/useStore';
-import { FOOD_DATABASE } from '../engine/food-database';
+import { FOOD_DATABASE, formatServing } from '../engine/food-database';
 import type { FoodCategory, FoodPreference } from '../types';
 
 const CATEGORIES: { key: FoodCategory; label: string; color: string }[] = [
@@ -35,7 +35,7 @@ export function FoodPreferences() {
     if (!searchQuery.trim()) return filtered;
     const q = searchQuery.toLowerCase();
     return filtered.filter(
-      (f) => f.name.toLowerCase().includes(q) || f.tags.some((t) => t.includes(q))
+      (f) => f.brand.toLowerCase().includes(q) || f.productName.toLowerCase().includes(q) || f.tags.some((t) => t.includes(q))
     );
   }, [activeCategory, searchQuery]);
 
@@ -162,14 +162,13 @@ export function FoodPreferences() {
                   {/* Food info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-zinc-900">{food.name}</p>
-                      {food.servingLabel && (
-                        <span className="text-[10px] text-zinc-400">({food.servingLabel})</span>
-                      )}
+                      <p className="text-sm text-zinc-900">
+                        <span className="text-zinc-400">{food.brand}</span> — <span className="font-medium">{food.productName}</span>
+                      </p>
                     </div>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="text-[10px] text-zinc-500">
-                        {food.servingG}g &middot; {food.calories}kcal &middot; {food.protein}p &middot; {food.carbs}c &middot; {food.fat}f
+                        {formatServing(food)} &middot; {food.calories}kcal &middot; {food.protein}p &middot; {food.carbs}c &middot; {food.fat}f
                       </span>
                     </div>
                   </div>

@@ -187,8 +187,8 @@ export function getMealTargets(
       carbs: intra.carbsG,
       fat: 0,
       foods: [
-        { name: 'Dextrose / Sports Drink', grams: Math.round(intra.carbsG * 4), protein: 0, carbs: intra.carbsG, fat: 0, calories: intra.carbsG * 4 },
-        { name: 'EAA Powder', grams: intra.eaaG, protein: intra.eaaG, carbs: 0, fat: 0, calories: intra.eaaG * 4 },
+        { name: 'Generic — Dextrose / Sports Drink', brand: 'Generic', grams: Math.round(intra.carbsG * 4), servingUnit: 'g' as const, servingSize: Math.round(intra.carbsG * 4), servingLabel: '', servingG: Math.round(intra.carbsG * 4), protein: 0, carbs: intra.carbsG, fat: 0, calories: intra.carbsG * 4 },
+        { name: 'Generic — EAA Powder', brand: 'Generic', grams: intra.eaaG, servingUnit: 'g' as const, servingSize: intra.eaaG, servingLabel: '', servingG: intra.eaaG, protein: intra.eaaG, carbs: 0, fat: 0, calories: intra.eaaG * 4 },
       ],
     });
   }
@@ -221,15 +221,20 @@ function buildFoodItemsFromSelection(
   const pScale = targetP > 0 ? Math.max(targetP - (carbSource.protein * (targetC / carbSource.carbs || 0)) * 0.3, targetP * 0.7) / proteinSource.protein : 0;
   const pGrams = Math.round(proteinSource.servingG * pScale);
 
+  function toItem(src: FoodEntry, scale: number, grams: number): FoodItem {
+    return {
+      name: src.name, brand: src.brand, grams,
+      servingUnit: src.servingUnit, servingSize: src.servingSize,
+      servingLabel: src.servingLabel, servingG: src.servingG,
+      protein: Math.round(src.protein * scale),
+      carbs: Math.round(src.carbs * scale),
+      fat: Math.round(src.fat * scale * 10) / 10,
+      calories: Math.round(src.calories * scale),
+    };
+  }
+
   if (pGrams > 0) {
-    foods.push({
-      name: proteinSource.name,
-      grams: pGrams,
-      protein: Math.round(proteinSource.protein * pScale),
-      carbs: Math.round(proteinSource.carbs * pScale),
-      fat: Math.round(proteinSource.fat * pScale * 10) / 10,
-      calories: Math.round(proteinSource.calories * pScale),
-    });
+    foods.push(toItem(proteinSource, pScale, pGrams));
   }
 
   const remainingC = targetC - foods.reduce((s, f) => s + f.carbs, 0);
@@ -237,14 +242,7 @@ function buildFoodItemsFromSelection(
     const cScale = remainingC / carbSource.carbs;
     const cGrams = Math.round(carbSource.servingG * cScale);
     if (cGrams > 0) {
-      foods.push({
-        name: carbSource.name,
-        grams: cGrams,
-        protein: Math.round(carbSource.protein * cScale),
-        carbs: Math.round(carbSource.carbs * cScale),
-        fat: Math.round(carbSource.fat * cScale * 10) / 10,
-        calories: Math.round(carbSource.calories * cScale),
-      });
+      foods.push(toItem(carbSource, cScale, cGrams));
     }
   }
 
@@ -253,14 +251,7 @@ function buildFoodItemsFromSelection(
     const fScale = remainingF / fatSource.fat;
     const fGrams = Math.round(fatSource.servingG * fScale);
     if (fGrams > 0) {
-      foods.push({
-        name: fatSource.name,
-        grams: fGrams,
-        protein: Math.round(fatSource.protein * fScale),
-        carbs: Math.round(fatSource.carbs * fScale),
-        fat: Math.round(fatSource.fat * fScale * 10) / 10,
-        calories: Math.round(fatSource.calories * fScale),
-      });
+      foods.push(toItem(fatSource, fScale, fGrams));
     }
   }
 

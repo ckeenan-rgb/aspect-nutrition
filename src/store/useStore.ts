@@ -15,7 +15,12 @@ import type {
   FoodPreference,
   AuditEntry,
 } from '../types';
+import type { FoodEntry } from '../engine/food-database';
 import * as sync from '../lib/sync';
+
+interface CustomFoodEntry extends FoodEntry {
+  customId: string;
+}
 
 interface PersistedState {
   days: Record<string, DayData>;
@@ -25,6 +30,7 @@ interface PersistedState {
   foodPreferences: Record<string, FoodPreference>;
   trainingSchedule: Record<string, TrainingType>;
   auditLog: AuditEntry[];
+  customFoods: CustomFoodEntry[];
 }
 
 interface AppState extends PersistedState {
@@ -55,6 +61,8 @@ interface AppState extends PersistedState {
   setFoodPreference: (foodName: string, pref: FoodPreference) => void;
   setTrainingForDate: (date: string, training: TrainingType) => void;
   setTrainingBulk: (entries: Record<string, TrainingType>) => void;
+  addCustomFood: (food: FoodEntry) => void;
+  removeCustomFood: (customId: string) => void;
   addAuditEntry: (action: string, detail: string) => void;
   hydrateFromSupabase: (userId: string) => Promise<void>;
   clearStore: () => void;
@@ -75,6 +83,7 @@ export const useStore = create<AppState>()(
     foodPreferences: {},
     trainingSchedule: {},
     auditLog: [],
+    customFoods: [],
     hydrated: false,
     userId: null,
     selectedDate: today,
@@ -183,6 +192,18 @@ export const useStore = create<AppState>()(
       get().addAuditEntry('schedule_bulk_update', `Updated ${count} days`);
     },
 
+    addCustomFood: (food) => {
+      const entry: CustomFoodEntry = { ...food, customId: crypto.randomUUID(), isCustom: true };
+      set((state) => ({ customFoods: [...state.customFoods, entry] }));
+      const uid = get().userId;
+      if (uid) sync.saveCustomFood(uid, entry);
+    },
+
+    removeCustomFood: (customId) => {
+      set((state) => ({ customFoods: state.customFoods.filter((f) => f.customId !== customId) }));
+      sync.deleteCustomFood(customId);
+    },
+
     addAuditEntry: (action, detail) => {
       const entry: AuditEntry = {
         id: crypto.randomUUID(),
@@ -198,7 +219,7 @@ export const useStore = create<AppState>()(
     },
 
     hydrateFromSupabase: async (userId: string) => {
-      const [profile, days, dailyCheckIns, weeklyCheckIns, foodPreferences, trainingSchedule, auditLog] = await Promise.all([
+      const [profile, days, dailyCheckIns, weeklyCheckIns, foodPreferences, trainingSchedule, auditLog, customFoods] = await Promise.all([
         sync.loadProfile(userId),
         sync.loadMeals(userId),
         sync.loadDailyCheckIns(userId),
@@ -206,6 +227,7 @@ export const useStore = create<AppState>()(
         sync.loadFoodPreferences(userId),
         sync.loadTrainingSchedule(userId),
         sync.loadAuditLog(userId),
+        sync.loadCustomFoods(userId),
       ]);
 
       const needsDailyCheckIn = !!profile && !dailyCheckIns[today];
@@ -219,6 +241,7 @@ export const useStore = create<AppState>()(
         foodPreferences,
         trainingSchedule,
         auditLog,
+        customFoods,
         hydrated: true,
         showDailyCheckIn: needsDailyCheckIn,
       });
@@ -232,6 +255,7 @@ export const useStore = create<AppState>()(
       foodPreferences: {},
       trainingSchedule: {},
       auditLog: [],
+      customFoods: [],
       hydrated: false,
       userId: null,
       showDailyCheckIn: false,

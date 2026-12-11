@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useStore, useDay } from '../store/useStore';
-import { FOOD_DATABASE } from '../engine/food-database';
+import { FOOD_DATABASE, formatServing } from '../engine/food-database';
 import type { FoodEntry } from '../engine/food-database';
 import type { Meal } from '../types';
 
@@ -41,7 +41,7 @@ export function MealLog() {
     if (!searchQuery.trim()) return ALL_FOODS;
     const q = searchQuery.toLowerCase();
     return ALL_FOODS.filter(
-      (f) => f.name.toLowerCase().includes(q) || f.displayCategory.toLowerCase().includes(q)
+      (f) => f.brand.toLowerCase().includes(q) || f.productName.toLowerCase().includes(q) || f.name.toLowerCase().includes(q) || f.tags.some((t) => t.includes(q))
     );
   }, [searchQuery]);
 
@@ -149,7 +149,9 @@ export function MealLog() {
                         }`}>
                           {item.food.displayCategory[0]}
                         </span>
-                        <p className="text-sm font-medium text-zinc-900 truncate">{item.food.name}</p>
+                        <p className="text-sm font-medium text-zinc-900 truncate">
+                          <span className="text-zinc-400 font-normal">{item.food.brand}</span> — {item.food.productName}
+                        </p>
                       </div>
                       <p className="text-[10px] text-zinc-400 mt-0.5">
                         {m.calories}kcal &middot; {m.protein}p &middot; {m.carbs}c &middot; {m.fat}f
@@ -222,9 +224,11 @@ export function MealLog() {
                           {food.displayCategory[0]}
                         </span>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-zinc-900 truncate">{food.name}</p>
+                          <p className="text-sm font-medium text-zinc-900 truncate">
+                            <span className="text-zinc-400 font-normal">{food.brand}</span> — {food.productName}
+                          </p>
                           <p className="text-[10px] text-zinc-400">
-                            {food.servingG}g serving &middot; {food.calories}kcal &middot; {food.protein}p &middot; {food.carbs}c &middot; {food.fat}f
+                            {formatServing(food)} &middot; {food.calories}kcal &middot; {food.protein}p &middot; {food.carbs}c &middot; {food.fat}f
                           </p>
                         </div>
                       </div>

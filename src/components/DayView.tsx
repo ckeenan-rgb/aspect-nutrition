@@ -3,6 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { useStore, useDay, getTrainingTypeForDate, getWeightForDate, getWeeklyScheduleForDate } from '../store/useStore';
 import { getDayTotals, getTargetsForDay } from '../utils/macros';
 import { getMealTargets } from '../engine/meal-timing';
+import { formatFoodAmount } from '../engine/food-database';
 import { MacroRing } from './MacroRing';
 import { MealLog } from './MealLog';
 import type { TrainingType, MacroZone, MealSlot, MealTarget } from '../types';
@@ -29,7 +30,7 @@ const ZONE_DOT: Record<MacroZone, string> = {
 interface LogDraft {
   slot: MealSlot;
   label: string;
-  items: { name: string; grams: number; origGrams: number; origP: number; origC: number; origF: number; origCal: number }[];
+  items: { name: string; brand: string; grams: number; origGrams: number; origP: number; origC: number; origF: number; origCal: number; servingUnit: 'g' | 'ml' | 'qty'; servingSize: number; servingLabel: string; servingG: number }[];
 }
 
 function scaleFood(item: LogDraft['items'][number]) {
@@ -142,9 +143,11 @@ export function DayView() {
     setLogDraft({
       slot: mt.slot,
       label: mt.label,
-      items: mt.foods.map((f) => ({
-        name: f.name, grams: f.grams, origGrams: f.grams,
-        origP: f.protein, origC: f.carbs, origF: f.fat, origCal: f.calories,
+      items: mt.foods.map((fi) => ({
+        name: fi.name, brand: fi.brand, grams: fi.grams, origGrams: fi.grams,
+        origP: fi.protein, origC: fi.carbs, origF: fi.fat, origCal: fi.calories,
+        servingUnit: fi.servingUnit, servingSize: fi.servingSize,
+        servingLabel: fi.servingLabel, servingG: fi.servingG,
       })),
     });
   }
@@ -289,12 +292,16 @@ export function DayView() {
                       {mt.foods.map((food) => (
                         <div key={food.name} className="flex items-center justify-between">
                           <div>
-                            <p className="text-sm text-zinc-900">{food.name}</p>
+                            <p className="text-sm text-zinc-900">
+                              <span className="text-zinc-400">{food.brand}</span>
+                              {food.brand !== 'Generic' ? ' — ' : ' — '}
+                              <span className="font-medium">{food.name.replace(`${food.brand} — `, '')}</span>
+                            </p>
                             <p className="text-[10px] text-zinc-400">
                               {food.protein}p &middot; {food.carbs}c &middot; {food.fat}f
                             </p>
                           </div>
-                          <span className="text-sm font-medium text-zinc-700">{food.grams}g</span>
+                          <span className="text-sm font-medium text-zinc-700">{formatFoodAmount(food as any, food.grams)}</span>
                         </div>
                       ))}
                       <button
@@ -311,10 +318,13 @@ export function DayView() {
                     <div className="mt-3 space-y-3 border-t border-zinc-200/60 pt-3">
                       {logDraft.items.map((item, idx) => {
                         const scaled = scaleFood(item);
+                        const unitLabel = item.servingUnit === 'ml' ? 'ml' : 'g';
                         return (
                           <div key={item.name} className="flex items-center gap-3">
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm text-zinc-900 truncate">{item.name}</p>
+                              <p className="text-sm text-zinc-900 truncate">
+                                <span className="text-zinc-400">{item.brand}</span> — {item.name.replace(`${item.brand} — `, '')}
+                              </p>
                               <p className="text-[10px] text-zinc-400">
                                 {scaled.protein}p &middot; {scaled.carbs}c &middot; {scaled.fat}f &middot; {scaled.calories}kcal
                               </p>
@@ -326,7 +336,7 @@ export function DayView() {
                                 onChange={(e) => updateGrams(idx, Math.max(0, Number(e.target.value) || 0))}
                                 className="w-16 rounded-md bg-white px-2 py-1 text-sm text-zinc-900 text-right outline-none ring-1 ring-zinc-300 focus:ring-blue-500"
                               />
-                              <span className="text-xs text-zinc-500">g</span>
+                              <span className="text-xs text-zinc-500">{unitLabel}</span>
                             </div>
                           </div>
                         );

@@ -241,3 +241,63 @@ export async function saveAuditEntry(userId: string, entry: AuditEntry) {
     detail: entry.detail,
   });
 }
+
+export async function loadCustomFoods(userId: string): Promise<any[]> {
+  const { data } = await supabase
+    .from('food_library')
+    .select('*')
+    .eq('user_id', userId);
+  if (!data) return [];
+  return data.map((row) => ({
+    customId: row.id,
+    brand: row.brand,
+    productName: row.product_name,
+    name: `${row.brand} — ${row.product_name}`,
+    servingUnit: row.serving_unit,
+    servingSize: row.serving_size,
+    servingLabel: row.serving_label || '',
+    servingG: row.serving_g,
+    protein: row.protein,
+    carbs: row.carbs,
+    fat: row.fat,
+    calories: row.calories,
+    fiber: row.fiber || 0,
+    gi: row.gi || 'low',
+    digestionSpeed: row.digestion_speed || 'medium',
+    category: row.category,
+    tags: row.tags || [],
+    contextTags: row.context_tags || ['Home'],
+    periTraining: row.peri_training || false,
+    preBed: row.pre_bed || false,
+    isCustom: true,
+  }));
+}
+
+export async function saveCustomFood(userId: string, food: any) {
+  await supabase.from('food_library').upsert({
+    id: food.customId,
+    user_id: userId,
+    brand: food.brand,
+    product_name: food.productName,
+    serving_unit: food.servingUnit,
+    serving_size: food.servingSize,
+    serving_label: food.servingLabel,
+    serving_g: food.servingG,
+    protein: food.protein,
+    carbs: food.carbs,
+    fat: food.fat,
+    calories: food.calories,
+    fiber: food.fiber,
+    gi: food.gi,
+    digestion_speed: food.digestionSpeed,
+    category: food.category,
+    tags: food.tags,
+    context_tags: food.contextTags,
+    peri_training: food.periTraining,
+    pre_bed: food.preBed,
+  }, { onConflict: 'id' });
+}
+
+export async function deleteCustomFood(customId: string) {
+  await supabase.from('food_library').delete().eq('id', customId);
+}

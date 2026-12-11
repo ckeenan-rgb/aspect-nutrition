@@ -126,3 +126,36 @@ create index audit_log_user on audit_log (user_id, timestamp desc);
 alter table audit_log enable row level security;
 create policy "Users can read own audit log" on audit_log for select using (auth.uid() = user_id);
 create policy "Users can insert own audit log" on audit_log for insert with check (auth.uid() = user_id);
+
+-- 8. Food Library (user-created custom foods)
+create table food_library (
+  id text primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  brand text not null,
+  product_name text not null,
+  serving_unit text not null default 'g',
+  serving_size real not null default 100,
+  serving_label text default '',
+  serving_g real not null default 100,
+  protein real not null default 0,
+  carbs real not null default 0,
+  fat real not null default 0,
+  calories real not null default 0,
+  fiber real default 0,
+  gi text default 'low',
+  digestion_speed text default 'medium',
+  category text not null default 'protein',
+  tags jsonb default '[]',
+  context_tags jsonb default '["Home"]',
+  peri_training boolean default false,
+  pre_bed boolean default false,
+  created_at timestamptz default now()
+);
+
+create index food_library_user on food_library (user_id);
+
+alter table food_library enable row level security;
+create policy "Users can read own food library" on food_library for select using (auth.uid() = user_id);
+create policy "Users can insert own food library" on food_library for insert with check (auth.uid() = user_id);
+create policy "Users can update own food library" on food_library for update using (auth.uid() = user_id);
+create policy "Users can delete own food library" on food_library for delete using (auth.uid() = user_id);

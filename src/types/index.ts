@@ -22,6 +22,8 @@ export type DigestionSpeed = 'fast' | 'medium' | 'slow';
 export type FoodCategory = 'protein' | 'carb' | 'fat' | 'vegetable';
 export type FoodPreference = 'preferred' | 'neutral' | 'excluded';
 export type MealContext = 'pre-training' | 'post-training' | 'peri-training' | 'pre-bed' | 'normal';
+export type ServingUnit = 'g' | 'ml' | 'qty';
+export type FoodContext = 'Home' | 'Away' | 'Restaurant' | 'Meal Prep';
 
 export type ViewMode = 'day' | 'week' | 'month' | 'calculations';
 
@@ -50,7 +52,12 @@ export interface MacroTargets {
 
 export interface FoodItem {
   name: string;
+  brand: string;
   grams: number;
+  servingUnit: ServingUnit;
+  servingSize: number;
+  servingLabel: string;
+  servingG: number;
   protein: number;
   carbs: number;
   fat: number;
