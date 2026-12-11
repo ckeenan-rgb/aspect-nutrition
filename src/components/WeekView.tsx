@@ -23,17 +23,18 @@ export function WeekView() {
   const setViewMode = useStore((s) => s.setViewMode);
 
   const foodPreferences = useStore((s) => s.foodPreferences);
+  const trainingSchedule = useStore((s) => s.trainingSchedule);
 
   if (!profile) return null;
 
   const weekStart = startOfWeek(parseISO(selectedDate), { weekStartsOn: 1 });
-  const weeklySchedule = getWeeklyScheduleForDate(format(weekStart, 'yyyy-MM-dd'), weeklyCheckIns);
+  const weeklySchedule = getWeeklyScheduleForDate(format(weekStart, 'yyyy-MM-dd'), weeklyCheckIns, trainingSchedule);
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(weekStart, i);
     const dateStr = format(date, 'yyyy-MM-dd');
     const day: DayData = allDays[dateStr] ?? { date: dateStr, meals: [] };
-    const trainingType = getTrainingTypeForDate(dateStr, weeklyCheckIns);
+    const trainingType = getTrainingTypeForDate(dateStr, weeklyCheckIns, trainingSchedule);
     const bodyweight = getWeightForDate(dateStr, dailyCheckIns);
     const totals = getDayTotals(day);
     const targets = getTargetsForDay(profile, trainingType, bodyweight, weeklySchedule, dateStr);

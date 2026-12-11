@@ -13,17 +13,23 @@ import type {
   WeeklySchedule,
   DayOfWeek,
   FoodPreference,
+  AuditEntry,
 } from '../types';
+import * as sync from '../lib/sync';
 
 interface PersistedState {
   days: Record<string, DayData>;
   profile: UserProfile | null;
   dailyCheckIns: Record<string, DailyCheckIn>;
-  weeklyCheckIns: Record<string, WeeklyCheckIn>; // keyed by weekOf (Monday date)
+  weeklyCheckIns: Record<string, WeeklyCheckIn>;
   foodPreferences: Record<string, FoodPreference>;
+  trainingSchedule: Record<string, TrainingType>;
+  auditLog: AuditEntry[];
 }
 
 interface AppState extends PersistedState {
+  hydrated: boolean;
+  userId: string | null;
   selectedDate: string;
   viewMode: ViewMode;
   showWeeklyCheckIn: boolean;
@@ -31,6 +37,7 @@ interface AppState extends PersistedState {
   showProfile: boolean;
   showFoodPreferences: boolean;
   showFoodLibrary: boolean;
+  showTrainingCalendar: boolean;
 
   setSelectedDate: (date: string) => void;
   setViewMode: (mode: ViewMode) => void;
@@ -39,57 +46,45 @@ interface AppState extends PersistedState {
   setShowProfile: (show: boolean) => void;
   setShowFoodPreferences: (show: boolean) => void;
   setShowFoodLibrary: (show: boolean) => void;
+  setShowTrainingCalendar: (show: boolean) => void;
   addMeal: (date: string, meal: Meal) => void;
   removeMeal: (date: string, mealId: string) => void;
   setProfile: (profile: UserProfile) => void;
   saveDailyCheckIn: (checkIn: DailyCheckIn) => void;
   saveWeeklyCheckIn: (checkIn: WeeklyCheckIn) => void;
   setFoodPreference: (foodName: string, pref: FoodPreference) => void;
+  setTrainingForDate: (date: string, training: TrainingType) => void;
+  setTrainingBulk: (entries: Record<string, TrainingType>) => void;
+  addAuditEntry: (action: string, detail: string) => void;
+  hydrateFromSupabase: (userId: string) => Promise<void>;
+  clearStore: () => void;
 }
 
 function createDay(date: string): DayData {
   return { date, meals: [] };
 }
 
-function loadPersistedState(): Partial<PersistedState> {
-  try {
-    const raw = localStorage.getItem('nutrition-tracker');
-    if (raw) return JSON.parse(raw) as Partial<PersistedState>;
-  } catch {}
-  return {};
-}
-
-function saveState(state: PersistedState) {
-  localStorage.setItem(
-    'nutrition-tracker',
-    JSON.stringify({
-      days: state.days,
-      profile: state.profile,
-      dailyCheckIns: state.dailyCheckIns,
-      weeklyCheckIns: state.weeklyCheckIns,
-      foodPreferences: state.foodPreferences,
-    })
-  );
-}
-
-const persisted = loadPersistedState();
 const today = format(new Date(), 'yyyy-MM-dd');
-const needsDailyCheckIn = !!persisted.profile && !(persisted.dailyCheckIns ?? {})[today];
 
 export const useStore = create<AppState>()(
-  subscribeWithSelector((set) => ({
-    days: persisted.days ?? {},
-    profile: persisted.profile ?? null,
-    dailyCheckIns: persisted.dailyCheckIns ?? {},
-    weeklyCheckIns: persisted.weeklyCheckIns ?? {},
-    foodPreferences: persisted.foodPreferences ?? {},
+  subscribeWithSelector((set, get) => ({
+    days: {},
+    profile: null,
+    dailyCheckIns: {},
+    weeklyCheckIns: {},
+    foodPreferences: {},
+    trainingSchedule: {},
+    auditLog: [],
+    hydrated: false,
+    userId: null,
     selectedDate: today,
     viewMode: 'day' as ViewMode,
     showWeeklyCheckIn: false,
-    showDailyCheckIn: needsDailyCheckIn,
+    showDailyCheckIn: false,
     showProfile: false,
     showFoodPreferences: false,
     showFoodLibrary: false,
+    showTrainingCalendar: false,
 
     setSelectedDate: (date) => set({ selectedDate: date }),
     setViewMode: (mode) => set({ viewMode: mode }),
@@ -98,10 +93,13 @@ export const useStore = create<AppState>()(
     setShowProfile: (show) => set({ showProfile: show }),
     setShowFoodPreferences: (show) => set({ showFoodPreferences: show }),
     setShowFoodLibrary: (show) => set({ showFoodLibrary: show }),
+    setShowTrainingCalendar: (show) => set({ showTrainingCalendar: show }),
 
     addMeal: (date, meal) =>
       set((state) => {
         const day = state.days[date] || createDay(date);
+        const uid = state.userId;
+        if (uid) sync.saveMeal(uid, date, meal);
         return {
           days: {
             ...state.days,
@@ -113,6 +111,7 @@ export const useStore = create<AppState>()(
     removeMeal: (date, mealId) =>
       set((state) => {
         const day = state.days[date] || createDay(date);
+        sync.deleteMeal(mealId);
         return {
           days: {
             ...state.days,
@@ -121,19 +120,33 @@ export const useStore = create<AppState>()(
         };
       }),
 
-    setProfile: (profile) => set({ profile }),
+    setProfile: (profile) => {
+      const prev = get().profile;
+      set({ profile });
+      const uid = get().userId;
+      if (uid) sync.saveProfile(uid, profile);
+      if (prev && (prev.goal !== profile.goal || prev.mealCount !== profile.mealCount)) {
+        get().addAuditEntry('profile_updated', `Goal: ${prev.goal} → ${profile.goal}, Meals: ${prev.mealCount} → ${profile.mealCount}`);
+      }
+    },
 
-    saveDailyCheckIn: (checkIn) =>
+    saveDailyCheckIn: (checkIn) => {
       set((state) => ({
         dailyCheckIns: { ...state.dailyCheckIns, [checkIn.date]: checkIn },
-      })),
+      }));
+      const uid = get().userId;
+      if (uid) sync.saveDailyCheckIn(uid, checkIn);
+    },
 
-    saveWeeklyCheckIn: (checkIn) =>
+    saveWeeklyCheckIn: (checkIn) => {
       set((state) => ({
         weeklyCheckIns: { ...state.weeklyCheckIns, [checkIn.weekOf]: checkIn },
-      })),
+      }));
+      const uid = get().userId;
+      if (uid) sync.saveWeeklyCheckIn(uid, checkIn);
+    },
 
-    setFoodPreference: (foodName, pref) =>
+    setFoodPreference: (foodName, pref) => {
       set((state) => {
         const next = { ...state.foodPreferences };
         if (pref === 'neutral') {
@@ -142,14 +155,88 @@ export const useStore = create<AppState>()(
           next[foodName] = pref;
         }
         return { foodPreferences: next };
-      }),
-  }))
-);
+      });
+      const uid = get().userId;
+      if (uid) sync.saveFoodPreference(uid, foodName, pref);
+    },
 
-useStore.subscribe(
-  (s) => ({ days: s.days, profile: s.profile, dailyCheckIns: s.dailyCheckIns, weeklyCheckIns: s.weeklyCheckIns, foodPreferences: s.foodPreferences }),
-  (slice) => saveState(slice),
-  { equalityFn: Object.is }
+    setTrainingForDate: (date, training) => {
+      const prev = getTrainingTypeForDate(date, get().weeklyCheckIns, get().trainingSchedule);
+      set((state) => ({
+        trainingSchedule: { ...state.trainingSchedule, [date]: training },
+      }));
+      const uid = get().userId;
+      if (uid) sync.saveTrainingDay(uid, date, training);
+      if (prev !== training) {
+        const LABELS: Record<TrainingType, string> = { rest: 'Rest', lift_only: 'Lift', conditioning_only: 'Conditioning', lift_conditioning: 'Lift + Conditioning' };
+        get().addAuditEntry('schedule_changed', `${date}: ${LABELS[prev]} → ${LABELS[training]}`);
+      }
+    },
+
+    setTrainingBulk: (entries) => {
+      set((state) => ({
+        trainingSchedule: { ...state.trainingSchedule, ...entries },
+      }));
+      const uid = get().userId;
+      if (uid) sync.saveTrainingBulk(uid, entries);
+      const count = Object.keys(entries).length;
+      get().addAuditEntry('schedule_bulk_update', `Updated ${count} days`);
+    },
+
+    addAuditEntry: (action, detail) => {
+      const entry: AuditEntry = {
+        id: crypto.randomUUID(),
+        timestamp: new Date().toISOString(),
+        action,
+        detail,
+      };
+      set((state) => ({
+        auditLog: [entry, ...state.auditLog].slice(0, 200),
+      }));
+      const uid = get().userId;
+      if (uid) sync.saveAuditEntry(uid, entry);
+    },
+
+    hydrateFromSupabase: async (userId: string) => {
+      const [profile, days, dailyCheckIns, weeklyCheckIns, foodPreferences, trainingSchedule, auditLog] = await Promise.all([
+        sync.loadProfile(userId),
+        sync.loadMeals(userId),
+        sync.loadDailyCheckIns(userId),
+        sync.loadWeeklyCheckIns(userId),
+        sync.loadFoodPreferences(userId),
+        sync.loadTrainingSchedule(userId),
+        sync.loadAuditLog(userId),
+      ]);
+
+      const needsDailyCheckIn = !!profile && !dailyCheckIns[today];
+
+      set({
+        userId,
+        profile,
+        days,
+        dailyCheckIns,
+        weeklyCheckIns,
+        foodPreferences,
+        trainingSchedule,
+        auditLog,
+        hydrated: true,
+        showDailyCheckIn: needsDailyCheckIn,
+      });
+    },
+
+    clearStore: () => set({
+      days: {},
+      profile: null,
+      dailyCheckIns: {},
+      weeklyCheckIns: {},
+      foodPreferences: {},
+      trainingSchedule: {},
+      auditLog: [],
+      hydrated: false,
+      userId: null,
+      showDailyCheckIn: false,
+    }),
+  }))
 );
 
 export function useDay(date: string): DayData {
@@ -162,7 +249,15 @@ export function useDay(date: string): DayData {
 
 const DAY_NAMES: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
-export function getTrainingTypeForDate(date: string, weeklyCheckIns: Record<string, WeeklyCheckIn>): TrainingType {
+export function getTrainingTypeForDate(
+  date: string,
+  weeklyCheckIns: Record<string, WeeklyCheckIn>,
+  trainingSchedule?: Record<string, TrainingType>,
+): TrainingType {
+  if (trainingSchedule?.[date]) {
+    return trainingSchedule[date];
+  }
+
   const d = new Date(date + 'T12:00:00');
   const monday = startOfWeek(d, { weekStartsOn: 1 });
   const mondayStr = format(monday, 'yyyy-MM-dd');
@@ -187,9 +282,26 @@ const DEFAULT_SCHEDULE: WeeklySchedule = {
 export function getWeeklyScheduleForDate(
   date: string,
   weeklyCheckIns: Record<string, WeeklyCheckIn>,
+  trainingSchedule?: Record<string, TrainingType>,
 ): WeeklySchedule {
   const d = new Date(date + 'T12:00:00');
   const monday = startOfWeek(d, { weekStartsOn: 1 });
+
+  const schedule = { ...DEFAULT_SCHEDULE };
   const mondayStr = format(monday, 'yyyy-MM-dd');
-  return weeklyCheckIns[mondayStr]?.schedule ?? DEFAULT_SCHEDULE;
+  const checkIn = weeklyCheckIns[mondayStr];
+  if (checkIn) {
+    Object.assign(schedule, checkIn.schedule);
+  }
+
+  if (trainingSchedule) {
+    for (let i = 0; i < 7; i++) {
+      const dayDate = format(new Date(monday.getTime() + i * 86400000), 'yyyy-MM-dd');
+      if (trainingSchedule[dayDate]) {
+        schedule[DAY_NAMES[i]] = trainingSchedule[dayDate];
+      }
+    }
+  }
+
+  return schedule;
 }

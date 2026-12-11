@@ -1,5 +1,6 @@
 import { format, addDays, subDays, addWeeks, subWeeks, addMonths, subMonths, parseISO } from 'date-fns';
 import { useStore } from '../store/useStore';
+import { useAuth } from '../lib/auth';
 import type { ViewMode } from '../types';
 
 const VIEWS: { mode: ViewMode; label: string; icon: string }[] = [
@@ -10,6 +11,8 @@ const VIEWS: { mode: ViewMode; label: string; icon: string }[] = [
 ];
 
 export function Sidebar() {
+  const { signOut } = useAuth();
+  const clearStore = useStore((s) => s.clearStore);
   const selectedDate = useStore((s) => s.selectedDate);
   const setSelectedDate = useStore((s) => s.setSelectedDate);
   const viewMode = useStore((s) => s.viewMode);
@@ -19,6 +22,7 @@ export function Sidebar() {
   const setShowProfile = useStore((s) => s.setShowProfile);
   const setShowFoodPreferences = useStore((s) => s.setShowFoodPreferences);
   const setShowFoodLibrary = useStore((s) => s.setShowFoodLibrary);
+  const setShowTrainingCalendar = useStore((s) => s.setShowTrainingCalendar);
 
   const current = parseISO(selectedDate);
 
@@ -117,6 +121,16 @@ export function Sidebar() {
         </button>
 
         <button
+          onClick={() => setShowTrainingCalendar(true)}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+          </svg>
+          Training Calendar
+        </button>
+
+        <button
           onClick={() => setShowFoodLibrary(true)}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition"
         >
@@ -149,8 +163,19 @@ export function Sidebar() {
         </button>
       </nav>
 
-      <div className="border-t border-zinc-300 px-5 py-4">
-        <p className="text-[10px] text-zinc-400">ASPECT HP</p>
+      <div className="border-t border-zinc-300 px-3 py-4 space-y-2">
+        <button
+          onClick={() => { clearStore(); signOut(); }}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 transition"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          Sign Out
+        </button>
+        <p className="px-3 text-[10px] text-zinc-400">ASPECT HP</p>
       </div>
     </aside>
   );

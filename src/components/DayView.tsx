@@ -119,12 +119,15 @@ export function DayView() {
 
   const [logDraft, setLogDraft] = useState<LogDraft | null>(null);
 
+  const trainingSchedule = useStore((s) => s.trainingSchedule);
+  const setTrainingForDate = useStore((s) => s.setTrainingForDate);
+
   if (!profile) return null;
 
-  const trainingType = getTrainingTypeForDate(selectedDate, weeklyCheckIns);
+  const trainingType = getTrainingTypeForDate(selectedDate, weeklyCheckIns, trainingSchedule);
   const bodyweight = getWeightForDate(selectedDate, dailyCheckIns);
   const dailyCheckIn = dailyCheckIns[selectedDate];
-  const weeklySchedule = getWeeklyScheduleForDate(selectedDate, weeklyCheckIns);
+  const weeklySchedule = getWeeklyScheduleForDate(selectedDate, weeklyCheckIns, trainingSchedule);
 
   const totals = getDayTotals(day);
   const targets = getTargetsForDay(profile, trainingType, bodyweight, weeklySchedule, selectedDate);
@@ -191,15 +194,49 @@ export function DayView() {
             )}
           </div>
         </div>
-        {isToday && !dailyCheckIn && (
-          <button
-            onClick={() => setShowDailyCheckIn(true)}
-            className="flex items-center gap-2 rounded-lg bg-blue-50 ring-1 ring-blue-200 px-4 py-2.5 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
-          >
-            <span>{'☀️'}</span>
-            Morning Check-In
-          </button>
-        )}
+        <div className="flex items-center gap-3">
+          {isToday && !dailyCheckIn && (
+            <button
+              onClick={() => setShowDailyCheckIn(true)}
+              className="flex items-center gap-2 rounded-lg bg-blue-50 ring-1 ring-blue-200 px-4 py-2.5 text-sm font-medium text-blue-700 hover:bg-blue-100 transition"
+            >
+              <span>{'☀️'}</span>
+              Morning Check-In
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Active Target Badge + Day Type Toggle */}
+      <div className="flex items-center justify-between rounded-xl bg-white p-4 shadow-sm ring-1 ring-zinc-300">
+        <div>
+          <span className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold ${
+            isRest ? 'bg-zinc-100 text-zinc-700' : 'bg-green-50 text-green-700 ring-1 ring-green-200'
+          }`}>
+            {training.icon} {isRest ? 'Rest Day Plan' : 'Training Day Plan'} &bull; {targets.calories.toLocaleString()} kcal
+          </span>
+          <p className="text-xs text-zinc-400 mt-1">P: {targets.protein}g &middot; C: {targets.carbs}g &middot; F: {targets.fat}g</p>
+        </div>
+        <div className="flex gap-1">
+          {([
+            { value: 'rest' as TrainingType, label: 'Off' },
+            { value: 'lift_only' as TrainingType, label: 'Lift' },
+            { value: 'conditioning_only' as TrainingType, label: 'Cond' },
+            { value: 'lift_conditioning' as TrainingType, label: 'L+C' },
+          ]).map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => setTrainingForDate(selectedDate, opt.value)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                trainingType === opt.value
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-zinc-100 text-zinc-500 hover:text-zinc-900'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Macro rings */}

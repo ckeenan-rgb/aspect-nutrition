@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react';
+import { useAuth } from './lib/auth';
 import { useStore } from './store/useStore';
 import { Sidebar } from './components/Sidebar';
 import { DayView } from './components/DayView';
@@ -9,8 +11,41 @@ import { FoodLibrary } from './components/FoodLibrary';
 import { ProfileSetup } from './components/ProfileSetup';
 import { DailyCheckIn } from './components/DailyCheckIn';
 import { WeeklyCheckIn } from './components/WeeklyCheckIn';
+import { TrainingCalendar } from './components/TrainingCalendar';
+import { SignIn } from './components/auth/SignIn';
+import { SignUp } from './components/auth/SignUp';
 
 function App() {
+  const { user, loading } = useAuth();
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-zinc-50">
+        <div className="text-center space-y-3">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600" />
+          <p className="text-sm text-zinc-500">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return authMode === 'signin'
+      ? <SignIn onToggle={() => setAuthMode('signup')} />
+      : <SignUp onToggle={() => setAuthMode('signin')} />;
+  }
+
+  return <AuthenticatedApp userId={user.id} />;
+}
+
+function AuthenticatedApp({ userId }: { userId: string }) {
+  const hydrateFromSupabase = useStore((s) => s.hydrateFromSupabase);
+
+  useEffect(() => {
+    hydrateFromSupabase(userId);
+  }, [userId, hydrateFromSupabase]);
+
   const profile = useStore((s) => s.profile);
   const viewMode = useStore((s) => s.viewMode);
   const showProfile = useStore((s) => s.showProfile);
@@ -18,7 +53,20 @@ function App() {
   const showWeeklyCheckIn = useStore((s) => s.showWeeklyCheckIn);
   const showFoodPreferences = useStore((s) => s.showFoodPreferences);
   const showFoodLibrary = useStore((s) => s.showFoodLibrary);
+  const showTrainingCalendar = useStore((s) => s.showTrainingCalendar);
   const setShowProfile = useStore((s) => s.setShowProfile);
+  const hydrated = useStore((s) => s.hydrated);
+
+  if (!hydrated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-zinc-50">
+        <div className="text-center space-y-3">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600" />
+          <p className="text-sm text-zinc-500">Loading your data...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!profile || showProfile) {
     return (
@@ -42,6 +90,7 @@ function App() {
   if (showWeeklyCheckIn) return <WeeklyCheckIn />;
   if (showFoodPreferences) return <FoodPreferences />;
   if (showFoodLibrary) return <FoodLibrary />;
+  if (showTrainingCalendar) return <TrainingCalendar />;
 
   return (
     <div className="flex min-h-screen bg-zinc-100">

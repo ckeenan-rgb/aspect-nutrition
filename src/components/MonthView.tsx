@@ -42,6 +42,8 @@ export function MonthView() {
   const setSelectedDate = useStore((s) => s.setSelectedDate);
   const setViewMode = useStore((s) => s.setViewMode);
 
+  const trainingSchedule = useStore((s) => s.trainingSchedule);
+
   const { weeks } = useMemo(() => {
     if (!profile) return { weeks: [] };
 
@@ -56,9 +58,9 @@ export function MonthView() {
     while (cursor <= calEnd) {
       const dateStr = format(cursor, 'yyyy-MM-dd');
       const inMonth = isSameMonth(cursor, anchor);
-      const training = getTrainingTypeForDate(dateStr, weeklyCheckIns);
+      const training = getTrainingTypeForDate(dateStr, weeklyCheckIns, trainingSchedule);
       const bodyweight = getWeightForDate(dateStr, dailyCheckIns);
-      const weeklySchedule = getWeeklyScheduleForDate(dateStr, weeklyCheckIns);
+      const weeklySchedule = getWeeklyScheduleForDate(dateStr, weeklyCheckIns, trainingSchedule);
       const targets = getTargetsForDay(profile, training, bodyweight, weeklySchedule, dateStr);
       const dayData = allDays[dateStr];
       const totals = dayData ? getDayTotals(dayData) : { calories: 0, protein: 0, carbs: 0, fat: 0 };
@@ -105,7 +107,7 @@ export function MonthView() {
     }
 
     return { weeks: weekRows };
-  }, [selectedDate, allDays, profile, dailyCheckIns, weeklyCheckIns]);
+  }, [selectedDate, allDays, profile, dailyCheckIns, weeklyCheckIns, trainingSchedule]);
 
   if (!profile) return null;
 

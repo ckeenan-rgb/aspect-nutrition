@@ -128,3 +128,10 @@ export interface WeightEntry {
   date: string;
   weight: number;
 }
+
+export interface AuditEntry {
+  id: string;
+  timestamp: string;
+  action: string;
+  detail: string;
+}

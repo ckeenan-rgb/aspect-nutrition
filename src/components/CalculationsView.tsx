@@ -23,10 +23,12 @@ export function CalculationsView() {
   const weeklyCheckIns = useStore((s) => s.weeklyCheckIns);
   const dailyCheckIns = useStore((s) => s.dailyCheckIns);
 
+  const trainingSchedule = useStore((s) => s.trainingSchedule);
+
   if (!profile) return null;
 
   const bodyweight = getWeightForDate(selectedDate, dailyCheckIns);
-  const weeklySchedule = getWeeklyScheduleForDate(selectedDate, weeklyCheckIns);
+  const weeklySchedule = getWeeklyScheduleForDate(selectedDate, weeklyCheckIns, trainingSchedule);
   const weightKg = bodyweight ? lbsToKg(bodyweight) : profile.weightKg;
   const age = getAgeFromDOB(profile.dateOfBirth);
   const bmr = calculateBMR(weightKg, profile.heightCm, age, profile.sex);
