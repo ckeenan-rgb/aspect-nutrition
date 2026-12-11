@@ -29,6 +29,7 @@ create table meals (
   user_id uuid references auth.users on delete cascade not null,
   date text not null,
   name text not null,
+  slot text,
   calories real not null,
   protein real not null,
   carbs real not null,

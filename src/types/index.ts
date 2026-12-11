@@ -84,6 +84,7 @@ export interface DayData {
 export interface Meal {
   id: string;
   name: string;
+  slot?: MealSlot;
   calories: number;
   protein: number;
   carbs: number;

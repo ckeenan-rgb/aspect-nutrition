@@ -172,6 +172,7 @@ export function DayView() {
     addMeal(selectedDate, {
       id: crypto.randomUUID(),
       name: logDraft.label,
+      slot: logDraft.slot,
       calories: totalCal, protein: totalP, carbs: totalC, fat: Math.round(totalF),
     });
     setLogDraft(null);

@@ -5,6 +5,7 @@ import { format, startOfWeek } from 'date-fns';
 import type {
   DayData,
   Meal,
+  MealSlot,
   UserProfile,
   TrainingType,
   ViewMode,
@@ -55,6 +56,7 @@ interface AppState extends PersistedState {
   setShowTrainingCalendar: (show: boolean) => void;
   addMeal: (date: string, meal: Meal) => void;
   removeMeal: (date: string, mealId: string) => void;
+  updateMealSlot: (date: string, mealId: string, slot: MealSlot) => void;
   setProfile: (profile: UserProfile) => void;
   saveDailyCheckIn: (checkIn: DailyCheckIn) => void;
   saveWeeklyCheckIn: (checkIn: WeeklyCheckIn) => void;
@@ -125,6 +127,24 @@ export const useStore = create<AppState>()(
           days: {
             ...state.days,
             [date]: { ...day, meals: day.meals.filter((m) => m.id !== mealId) },
+          },
+        };
+      }),
+
+    updateMealSlot: (date, mealId, slot) =>
+      set((state) => {
+        const day = state.days[date] || createDay(date);
+        sync.updateMealSlot(mealId, slot);
+        const prev = day.meals.find((m) => m.id === mealId);
+        const LABELS: Record<string, string> = { meal_1: 'Meal 1', meal_2: 'Meal 2', meal_3: 'Meal 3', meal_4: 'Meal 4', meal_5: 'Meal 5', meal_6: 'Meal 6', intra_training: 'Intra-Training' };
+        if (prev) {
+          const from = prev.slot ? LABELS[prev.slot] ?? prev.slot : 'Untagged';
+          get().addAuditEntry('meal_retagged', `${prev.name}: ${from} → ${LABELS[slot] ?? slot}`);
+        }
+        return {
+          days: {
+            ...state.days,
+            [date]: { ...day, meals: day.meals.map((m) => m.id === mealId ? { ...m, slot } : m) },
           },
         };
       }),

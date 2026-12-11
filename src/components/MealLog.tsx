@@ -1,14 +1,24 @@
 import { useState, useMemo } from 'react';
-import { useStore, useDay } from '../store/useStore';
+import { useStore, useDay, getTrainingTypeForDate, getWeightForDate, getWeeklyScheduleForDate } from '../store/useStore';
 import { FOOD_DATABASE, formatServing } from '../engine/food-database';
+import { getTargetsForDay } from '../utils/macros';
+import { getMealTargets } from '../engine/meal-timing';
+import { MiniMacroRing } from './MacroRing';
 import type { FoodEntry } from '../engine/food-database';
-import type { Meal } from '../types';
+import type { Meal, MealSlot, RegularMealSlot, MealTarget } from '../types';
 
-// Combine all foods into one searchable list with capitalized category tags
 const ALL_FOODS: (FoodEntry & { displayCategory: string })[] = FOOD_DATABASE.map((f) => ({
   ...f,
   displayCategory: f.category.charAt(0).toUpperCase() + f.category.slice(1),
 }));
+
+const SLOT_LABELS: Record<string, string> = {
+  meal_1: 'Meal 1', meal_2: 'Meal 2', meal_3: 'Meal 3',
+  meal_4: 'Meal 4', meal_5: 'Meal 5', meal_6: 'Meal 6',
+  intra_training: 'Intra-Training',
+};
+
+const SLOT_ORDER: string[] = ['meal_1', 'meal_2', 'meal_3', 'meal_4', 'meal_5', 'meal_6', 'intra_training'];
 
 interface FoodDraftItem {
   food: FoodEntry & { displayCategory: string };
@@ -25,17 +35,86 @@ function scaledMacros(food: FoodEntry, grams: number) {
   };
 }
 
+function getAvailableSlots(mealCount: number): MealSlot[] {
+  const slots: MealSlot[] = [];
+  for (let i = 1; i <= Math.max(mealCount, 6); i++) {
+    slots.push(`meal_${i}` as RegularMealSlot);
+  }
+  return slots;
+}
+
+function getNextSlot(meals: Meal[], mealCount: number): MealSlot {
+  const usedSlots = new Set(meals.filter((m) => m.slot).map((m) => m.slot));
+  for (let i = 1; i <= Math.max(mealCount, 6); i++) {
+    const s = `meal_${i}` as MealSlot;
+    if (!usedSlots.has(s)) return s;
+  }
+  return `meal_${mealCount}` as MealSlot;
+}
+
 export function MealLog() {
   const selectedDate = useStore((s) => s.selectedDate);
+  const profile = useStore((s) => s.profile);
+  const weeklyCheckIns = useStore((s) => s.weeklyCheckIns);
+  const dailyCheckIns = useStore((s) => s.dailyCheckIns);
+  const trainingSchedule = useStore((s) => s.trainingSchedule);
+  const foodPreferences = useStore((s) => s.foodPreferences);
   const day = useDay(selectedDate);
   const addMeal = useStore((s) => s.addMeal);
   const removeMeal = useStore((s) => s.removeMeal);
+  const updateMealSlot = useStore((s) => s.updateMealSlot);
+  const addAuditEntry = useStore((s) => s.addAuditEntry);
 
   const [building, setBuilding] = useState(false);
   const [mealName, setMealName] = useState('');
+  const [selectedSlot, setSelectedSlot] = useState<MealSlot | null>(null);
   const [items, setItems] = useState<FoodDraftItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [collapsedSlots, setCollapsedSlots] = useState<Set<string>>(new Set());
+  const [retagMealId, setRetagMealId] = useState<string | null>(null);
+
+  const mealCount = profile?.mealCount ?? 4;
+
+  const perMealTargets = useMemo(() => {
+    if (!profile) return new Map<string, { calories: number; protein: number; carbs: number; fat: number }>();
+    const trainingType = getTrainingTypeForDate(selectedDate, weeklyCheckIns, trainingSchedule);
+    const bodyweight = getWeightForDate(selectedDate, dailyCheckIns);
+    const weeklySchedule = getWeeklyScheduleForDate(selectedDate, weeklyCheckIns, trainingSchedule);
+    const targets = getTargetsForDay(profile, trainingType, bodyweight, weeklySchedule, selectedDate);
+    const mt = getMealTargets(targets, trainingType, profile.trainingTime, mealCount, foodPreferences);
+    const map = new Map<string, { calories: number; protein: number; carbs: number; fat: number }>();
+    for (const t of mt) {
+      map.set(t.slot, { calories: t.calories, protein: t.protein, carbs: t.carbs, fat: t.fat });
+    }
+    return map;
+  }, [profile, selectedDate, weeklyCheckIns, trainingSchedule, dailyCheckIns, foodPreferences, mealCount]);
+
+  const { grouped, untagged, usedSlots } = useMemo(() => {
+    const g = new Map<string, Meal[]>();
+    const u: Meal[] = [];
+    const used = new Set<string>();
+    for (const meal of day.meals) {
+      if (meal.slot) {
+        used.add(meal.slot);
+        const arr = g.get(meal.slot) || [];
+        arr.push(meal);
+        g.set(meal.slot, arr);
+      } else {
+        u.push(meal);
+      }
+    }
+    return { grouped: g, untagged: u, usedSlots: used };
+  }, [day.meals]);
+
+  const availableSlots = useMemo(() => getAvailableSlots(mealCount), [mealCount]);
+
+  const allDisplaySlots = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of availableSlots) set.add(s);
+    for (const s of usedSlots) set.add(s);
+    return SLOT_ORDER.filter((s) => set.has(s));
+  }, [availableSlots, usedSlots]);
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return ALL_FOODS;
@@ -44,6 +123,11 @@ export function MealLog() {
       (f) => f.brand.toLowerCase().includes(q) || f.productName.toLowerCase().includes(q) || f.name.toLowerCase().includes(q) || f.tags.some((t) => t.includes(q))
     );
   }, [searchQuery]);
+
+  function startBuilding() {
+    setBuilding(true);
+    setSelectedSlot(getNextSlot(day.meals, mealCount));
+  }
 
   function selectFood(food: FoodEntry & { displayCategory: string }) {
     setItems((prev) => [...prev, { food, grams: food.servingG }]);
@@ -60,7 +144,7 @@ export function MealLog() {
   }
 
   function submitMeal() {
-    if (items.length === 0) return;
+    if (items.length === 0 || !selectedSlot) return;
 
     let totalCal = 0, totalP = 0, totalC = 0, totalF = 0;
     for (const item of items) {
@@ -71,11 +155,11 @@ export function MealLog() {
       totalF += m.fat;
     }
 
-    const name = mealName.trim() || items.map((i) => i.food.name).join(' + ');
-
+    const name = mealName.trim() || items.map((i) => i.food.productName).join(' + ');
     const meal: Meal = {
       id: crypto.randomUUID(),
       name,
+      slot: selectedSlot,
       calories: totalCal,
       protein: totalP,
       carbs: totalC,
@@ -83,6 +167,7 @@ export function MealLog() {
     };
 
     addMeal(selectedDate, meal);
+    addAuditEntry('meal_logged', `${SLOT_LABELS[selectedSlot] ?? selectedSlot}: ${name} (${totalCal}kcal)`);
     resetBuilder();
   }
 
@@ -90,19 +175,37 @@ export function MealLog() {
     setBuilding(false);
     setItems([]);
     setMealName('');
+    setSelectedSlot(null);
     setSearchQuery('');
     setShowSearch(false);
   }
 
-  // Running totals for items in draft
+  function handleRetag(mealId: string, newSlot: MealSlot) {
+    updateMealSlot(selectedDate, mealId, newSlot);
+    setRetagMealId(null);
+  }
+
+  function toggleCollapse(slot: string) {
+    setCollapsedSlots((prev) => {
+      const next = new Set(prev);
+      if (next.has(slot)) next.delete(slot);
+      else next.add(slot);
+      return next;
+    });
+  }
+
+  function slotTotals(meals: Meal[]) {
+    return meals.reduce(
+      (acc, m) => ({ calories: acc.calories + m.calories, protein: acc.protein + m.protein, carbs: acc.carbs + m.carbs, fat: acc.fat + m.fat }),
+      { calories: 0, protein: 0, carbs: 0, fat: 0 }
+    );
+  }
+
   const draftTotals = useMemo(() => {
     let cal = 0, p = 0, c = 0, f = 0;
     for (const item of items) {
       const m = scaledMacros(item.food, item.grams);
-      cal += m.calories;
-      p += m.protein;
-      c += m.carbs;
-      f += m.fat;
+      cal += m.calories; p += m.protein; c += m.carbs; f += m.fat;
     }
     return { calories: cal, protein: p, carbs: c, fat: Math.round(f) };
   }, [items]);
@@ -113,7 +216,7 @@ export function MealLog() {
         <h2 className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Logged Meals</h2>
         {!building && (
           <button
-            onClick={() => setBuilding(true)}
+            onClick={startBuilding}
             className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-200 transition"
           >
             + Add Meal
@@ -124,6 +227,26 @@ export function MealLog() {
       {/* Meal builder */}
       {building && (
         <div className="mb-4 rounded-xl bg-zinc-50 ring-1 ring-zinc-200 p-4 space-y-3">
+          {/* Meal slot selector */}
+          <div>
+            <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Assign to Meal</label>
+            <div className="flex gap-1.5 flex-wrap">
+              {availableSlots.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setSelectedSlot(s)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium ring-1 transition ${
+                    selectedSlot === s
+                      ? 'bg-blue-50 text-blue-700 ring-blue-300'
+                      : 'bg-white text-zinc-500 ring-zinc-200 hover:text-zinc-800'
+                  }`}
+                >
+                  {SLOT_LABELS[s] ?? s}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Meal name */}
           <input
             placeholder="Meal name (optional)"
@@ -166,10 +289,7 @@ export function MealLog() {
                       />
                       <span className="text-[10px] text-zinc-500">g</span>
                     </div>
-                    <button
-                      onClick={() => removeItem(idx)}
-                      className="text-zinc-300 hover:text-red-500 transition p-0.5"
-                    >
+                    <button onClick={() => removeItem(idx)} className="text-zinc-300 hover:text-red-500 transition p-0.5">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
                       </svg>
@@ -177,8 +297,6 @@ export function MealLog() {
                   </div>
                 );
               })}
-
-              {/* Running totals */}
               <div className="flex items-center justify-between px-1 pt-1">
                 <span className="text-[10px] font-bold text-zinc-500 uppercase">Total</span>
                 <span className="text-xs font-semibold text-zinc-700">
@@ -203,7 +321,6 @@ export function MealLog() {
                   className="w-full rounded-lg border border-zinc-300 bg-white pl-9 pr-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
                 />
               </div>
-
               <div className="max-h-48 overflow-y-auto rounded-lg border border-zinc-200 bg-white divide-y divide-zinc-100">
                 {searchResults.length === 0 ? (
                   <p className="px-3 py-4 text-sm text-zinc-400 text-center">No foods found</p>
@@ -237,67 +354,165 @@ export function MealLog() {
                   ))
                 )}
               </div>
-
-              <button
-                onClick={() => { setShowSearch(false); setSearchQuery(''); }}
-                className="text-xs text-zinc-400 hover:text-zinc-600 transition"
-              >
+              <button onClick={() => { setShowSearch(false); setSearchQuery(''); }} className="text-xs text-zinc-400 hover:text-zinc-600 transition">
                 Cancel search
               </button>
             </div>
           ) : (
-            /* Action buttons */
             <div className="flex gap-2">
-              <button
-                onClick={() => setShowSearch(true)}
-                className="flex-1 rounded-lg bg-zinc-200 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-300 transition"
-              >
+              <button onClick={() => setShowSearch(true)} className="flex-1 rounded-lg bg-zinc-200 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-300 transition">
                 + Add Food
               </button>
-              <button
-                onClick={submitMeal}
-                disabled={items.length === 0}
-                className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-40 transition"
-              >
+              <button onClick={submitMeal} disabled={items.length === 0 || !selectedSlot}
+                className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-40 transition">
                 Submit Meal
               </button>
             </div>
           )}
 
-          {/* Cancel builder */}
-          <button
-            onClick={resetBuilder}
-            className="w-full text-xs text-zinc-400 hover:text-zinc-600 transition py-1"
-          >
+          <button onClick={resetBuilder} className="w-full text-xs text-zinc-400 hover:text-zinc-600 transition py-1">
             Cancel
           </button>
         </div>
       )}
 
-      {/* Logged meals list */}
+      {/* Grouped meal cards */}
       {day.meals.length === 0 && !building ? (
         <p className="text-sm text-zinc-400 text-center py-6">No meals logged yet</p>
       ) : (
-        <div className="space-y-2">
-          {day.meals.map((meal) => (
-            <div
-              key={meal.id}
-              className="flex items-center justify-between rounded-xl bg-zinc-50 px-4 py-3"
-            >
-              <div>
-                <p className="font-medium text-zinc-900">{meal.name}</p>
-                <p className="text-xs text-zinc-500">
-                  {meal.calories}kcal &middot; {meal.protein}p &middot; {meal.carbs}c &middot; {meal.fat}f
-                </p>
+        <div className="space-y-3">
+          {allDisplaySlots.map((slot) => {
+            const meals = grouped.get(slot) || [];
+            if (meals.length === 0) return null;
+            const totals = slotTotals(meals);
+            const target = perMealTargets.get(slot);
+            const collapsed = collapsedSlots.has(slot);
+
+            return (
+              <div key={slot} className="rounded-xl ring-1 ring-zinc-200 overflow-hidden">
+                {/* Card header */}
+                <button
+                  onClick={() => toggleCollapse(slot)}
+                  className="w-full flex items-center gap-3 px-4 py-3 bg-zinc-50 hover:bg-zinc-100 transition"
+                >
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"
+                    className={`text-zinc-400 transition-transform ${collapsed ? '' : 'rotate-90'}`}>
+                    <path d="M4 2l4 4-4 4z" />
+                  </svg>
+                  <span className="text-sm font-semibold text-zinc-900">{SLOT_LABELS[slot] ?? slot}</span>
+                  <span className="text-[10px] text-zinc-400 font-medium">{meals.length} item{meals.length > 1 ? 's' : ''}</span>
+
+                  <div className="ml-auto flex items-center gap-2">
+                    {target && (
+                      <div className="flex gap-1.5">
+                        <MiniMacroRing current={totals.calories} target={target.calories} label="Cal" color="#3b82f6" />
+                        <MiniMacroRing current={totals.protein} target={target.protein} label="P" color="#ef4444" />
+                        <MiniMacroRing current={totals.carbs} target={target.carbs} label="C" color="#f59e0b" />
+                        <MiniMacroRing current={totals.fat} target={target.fat} label="F" color="#8b5cf6" />
+                      </div>
+                    )}
+                    {!target && (
+                      <span className="text-xs text-zinc-500">
+                        {totals.calories}kcal &middot; {totals.protein}p &middot; {totals.carbs}c &middot; {totals.fat}f
+                      </span>
+                    )}
+                  </div>
+                </button>
+
+                {/* Card body */}
+                {!collapsed && (
+                  <div className="divide-y divide-zinc-100">
+                    {meals.map((meal) => (
+                      <div key={meal.id} className="flex items-center justify-between px-4 py-2.5">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-zinc-900 truncate">{meal.name}</p>
+                          <p className="text-[10px] text-zinc-400">
+                            {meal.calories}kcal &middot; {meal.protein}p &middot; {meal.carbs}c &middot; {meal.fat}f
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {/* Re-tag button */}
+                          {retagMealId === meal.id ? (
+                            <div className="flex gap-1 items-center">
+                              {availableSlots.filter((s) => s !== slot).map((s) => (
+                                <button key={s} onClick={() => handleRetag(meal.id, s)}
+                                  className="rounded px-2 py-1 text-[10px] font-medium bg-blue-50 text-blue-700 ring-1 ring-blue-200 hover:bg-blue-100 transition">
+                                  {SLOT_LABELS[s]?.replace('Meal ', 'M') ?? s}
+                                </button>
+                              ))}
+                              <button onClick={() => setRetagMealId(null)}
+                                className="text-[10px] text-zinc-400 hover:text-zinc-600 ml-1">
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button onClick={() => setRetagMealId(meal.id)} title="Move to another meal"
+                              className="text-zinc-300 hover:text-blue-500 transition p-1">
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M5 12h14M12 5l7 7-7 7" />
+                              </svg>
+                            </button>
+                          )}
+                          <button onClick={() => removeMeal(selectedDate, meal.id)}
+                            className="text-zinc-300 hover:text-red-500 transition p-1">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Per-meal target summary */}
+                    {target && (
+                      <div className="px-4 py-2 bg-zinc-50/60 flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-zinc-400 uppercase">Logged / Target</span>
+                        <span className="text-[10px] text-zinc-500">
+                          {totals.calories}/{target.calories}kcal &middot; {totals.protein}/{target.protein}p &middot; {totals.carbs}/{target.carbs}c &middot; {totals.fat}/{target.fat}f
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-              <button
-                onClick={() => removeMeal(selectedDate, meal.id)}
-                className="text-zinc-400 hover:text-red-500 text-sm"
-              >
-                &times;
-              </button>
+            );
+          })}
+
+          {/* Untagged / Legacy meals */}
+          {untagged.length > 0 && (
+            <div className="rounded-xl ring-1 ring-amber-200 overflow-hidden">
+              <div className="px-4 py-3 bg-amber-50 flex items-center gap-2">
+                <span className="text-sm font-semibold text-amber-800">Untagged</span>
+                <span className="text-[10px] text-amber-600 font-medium">{untagged.length} item{untagged.length > 1 ? 's' : ''} — assign a meal #</span>
+              </div>
+              <div className="divide-y divide-zinc-100">
+                {untagged.map((meal) => (
+                  <div key={meal.id} className="flex items-center justify-between px-4 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-zinc-900 truncate">{meal.name}</p>
+                      <p className="text-[10px] text-zinc-400">
+                        {meal.calories}kcal &middot; {meal.protein}p &middot; {meal.carbs}c &middot; {meal.fat}f
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {availableSlots.slice(0, mealCount).map((s) => (
+                        <button key={s} onClick={() => handleRetag(meal.id, s)}
+                          className="rounded px-2 py-1 text-[10px] font-medium bg-blue-50 text-blue-700 ring-1 ring-blue-200 hover:bg-blue-100 transition">
+                          {SLOT_LABELS[s]?.replace('Meal ', 'M') ?? s}
+                        </button>
+                      ))}
+                      <button onClick={() => removeMeal(selectedDate, meal.id)}
+                        className="text-zinc-300 hover:text-red-500 transition p-1 ml-1">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>

@@ -61,6 +61,7 @@ export async function loadMeals(userId: string): Promise<Record<string, DayData>
     days[date].meals.push({
       id: row.id,
       name: row.name,
+      slot: row.slot ?? undefined,
       calories: row.calories,
       protein: row.protein,
       carbs: row.carbs,
@@ -76,11 +77,16 @@ export async function saveMeal(userId: string, date: string, meal: DayData['meal
     user_id: userId,
     date,
     name: meal.name,
+    slot: meal.slot ?? null,
     calories: meal.calories,
     protein: meal.protein,
     carbs: meal.carbs,
     fat: meal.fat,
   }, { onConflict: 'id' });
+}
+
+export async function updateMealSlot(mealId: string, slot: string) {
+  await supabase.from('meals').update({ slot }).eq('id', mealId);
 }
 
 export async function deleteMeal(mealId: string) {
