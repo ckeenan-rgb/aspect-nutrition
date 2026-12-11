@@ -215,12 +215,19 @@ export function MealLog() {
     if (inlineItems.length === 0 || !meal.slot) return;
     const target = perMealTargets.get(meal.slot);
     if (!target) return;
+    const otherLogged = (grouped.get(meal.slot) ?? [])
+      .filter((m) => m.id !== meal.id)
+      .reduce((acc, m) => ({ protein: acc.protein + m.protein, carbs: acc.carbs + m.carbs, fat: acc.fat + m.fat }), { protein: 0, carbs: 0, fat: 0 });
     const n = inlineItems.length;
     const densities = inlineItems.map((item) => {
       const g = item.servingG || 1;
       return [item.protein / g, item.carbs / g, item.fat / g];
     });
-    const b = [target.protein, target.carbs, target.fat];
+    const b = [
+      Math.max(0, target.protein - otherLogged.protein),
+      Math.max(0, target.carbs - otherLogged.carbs),
+      Math.max(0, target.fat - otherLogged.fat),
+    ];
     if (n === 1) {
       const d = densities[0];
       const ratios = d.map((v, i) => (v > 0 ? b[i] / v : 0));
@@ -250,13 +257,20 @@ export function MealLog() {
     const target = perMealTargets.get(selectedSlot);
     if (!target) return;
 
+    const alreadyLogged = (grouped.get(selectedSlot) ?? [])
+      .filter((m) => m.id !== editingMealId)
+      .reduce((acc, m) => ({ protein: acc.protein + m.protein, carbs: acc.carbs + m.carbs, fat: acc.fat + m.fat }), { protein: 0, carbs: 0, fat: 0 });
+
     const n = items.length;
-    // Macro density per gram for each food: [protein, carbs, fat]
     const densities = items.map((item) => {
       const g = item.food.servingG || 1;
       return [item.food.protein / g, item.food.carbs / g, item.food.fat / g];
     });
-    const b = [target.protein, target.carbs, target.fat];
+    const b = [
+      Math.max(0, target.protein - alreadyLogged.protein),
+      Math.max(0, target.carbs - alreadyLogged.carbs),
+      Math.max(0, target.fat - alreadyLogged.fat),
+    ];
 
     if (n === 1) {
       // Single food: scale to whichever macro is highest relative to density
@@ -485,11 +499,20 @@ export function MealLog() {
               </div>
               {selectedSlot && perMealTargets.get(selectedSlot) && (() => {
                 const t = perMealTargets.get(selectedSlot)!;
+                const logged = (grouped.get(selectedSlot) ?? [])
+                  .filter((m) => m.id !== editingMealId)
+                  .reduce((acc, m) => ({ calories: acc.calories + m.calories, protein: acc.protein + m.protein, carbs: acc.carbs + m.carbs, fat: acc.fat + m.fat }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+                const remaining = {
+                  calories: Math.max(0, t.calories - logged.calories),
+                  protein: Math.max(0, t.protein - logged.protein),
+                  carbs: Math.max(0, t.carbs - logged.carbs),
+                  fat: Math.max(0, t.fat - logged.fat),
+                };
                 return (
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase">Target</span>
+                    <span className="text-[10px] font-bold text-zinc-400 uppercase">{logged.calories > 0 ? 'Remaining' : 'Target'}</span>
                     <span className="text-[10px] text-zinc-400">
-                      {t.calories}kcal &middot; {t.protein}p &middot; {t.carbs}c &middot; {t.fat}f
+                      {remaining.calories}kcal &middot; {remaining.protein}p &middot; {remaining.carbs}c &middot; {remaining.fat}f
                     </span>
                   </div>
                 );
