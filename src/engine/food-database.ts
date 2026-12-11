@@ -85,10 +85,22 @@ const PROTEINS: FoodEntry[] = [
   f('Good Culture', 'Low-Fat Cottage Cheese', 'g', 150, '', 150, 19, 5, 3.5, 120, 'protein', { speed: 'slow', tags: ['dairy', 'casein'], bed: true }),
   f('Generic', 'Cottage Cheese 2%', 'g', 100, '', 100, 12, 3.5, 2, 81, 'protein', { speed: 'slow', tags: ['dairy', 'casein'], bed: true }),
 
+  // Milk
+  f('Fairlife', 'Fat Free Ultra-Filtered Milk', 'ml', 240, '1 cup', 240, 13, 6, 0, 80, 'protein', { speed: 'fast', tags: ['dairy', 'milk'], peri: true }),
+  f('Fairlife', '2% Ultra-Filtered Milk', 'ml', 240, '1 cup', 240, 13, 6, 5, 120, 'protein', { tags: ['dairy', 'milk'] }),
+  f('Fairlife', 'Whole Ultra-Filtered Milk', 'ml', 240, '1 cup', 240, 13, 6, 8, 150, 'protein', { speed: 'slow', tags: ['dairy', 'milk'], bed: true }),
+  f('Fairlife', 'Fat Free Ultra-Filtered Chocolate Milk', 'ml', 240, '1 cup', 240, 13, 13, 0, 110, 'protein', { speed: 'fast', tags: ['dairy', 'milk', 'chocolate'], peri: true }),
+  f('Generic', 'Skim Milk', 'ml', 240, '1 cup', 240, 8, 12, 0, 83, 'protein', { speed: 'fast', tags: ['dairy', 'milk'], peri: true }),
+  f('Generic', '2% Milk', 'ml', 240, '1 cup', 240, 8, 12, 5, 122, 'protein', { tags: ['dairy', 'milk'] }),
+  f('Generic', 'Whole Milk', 'ml', 240, '1 cup', 240, 8, 12, 8, 149, 'protein', { speed: 'slow', tags: ['dairy', 'milk'], bed: true }),
+
   // Protein Drinks
   f('Fairlife', 'Core Power Elite 42g (Chocolate)', 'ml', 414, 'bottle', 414, 42, 8, 4.5, 230, 'protein', { speed: 'fast', tags: ['supplement', 'dairy', 'shake'], ctx: ['Home', 'Away'], peri: true }),
   f('Fairlife', 'Core Power Elite 42g (Vanilla)', 'ml', 414, 'bottle', 414, 42, 8, 4.5, 230, 'protein', { speed: 'fast', tags: ['supplement', 'dairy', 'shake'], ctx: ['Home', 'Away'], peri: true }),
+  f('Fairlife', 'Core Power 26g (Chocolate)', 'ml', 414, 'bottle', 414, 26, 6, 1.5, 140, 'protein', { speed: 'fast', tags: ['supplement', 'dairy', 'shake'], ctx: ['Home', 'Away'], peri: true }),
   f('Fairlife', 'Nutrition Plan (Chocolate)', 'ml', 340, 'bottle', 340, 30, 3, 2.5, 150, 'protein', { speed: 'fast', tags: ['supplement', 'dairy', 'shake'], ctx: ['Home', 'Away'], peri: true }),
+  f('Muscle Milk', 'Pro Series 40g (Knockout Chocolate)', 'ml', 414, 'bottle', 414, 40, 8, 6, 240, 'protein', { speed: 'fast', tags: ['supplement', 'dairy', 'shake'], ctx: ['Home', 'Away'], peri: true }),
+  f('Premier Protein', 'Shake (Chocolate)', 'ml', 325, 'bottle', 325, 30, 5, 3, 160, 'protein', { speed: 'fast', tags: ['supplement', 'dairy', 'shake'], ctx: ['Home', 'Away'], peri: true }),
 
   // Protein Powders
   f('Momentous', 'Whey Protein (Chocolate)', 'qty', 1, 'scoop', 35, 24, 3, 1.5, 130, 'protein', { speed: 'fast', tags: ['supplement', 'dairy'], peri: true }),
@@ -107,8 +119,17 @@ const CARB_FOODS: FoodEntry[] = [
   f('Generic', 'Brown Rice (Cooked)', 'g', 100, '', 100, 2.6, 23, 0.9, 111, 'carb', { gi: 'medium', fiber: 1.8, tags: ['grain', 'whole-grain'] }),
   f('Lundberg', 'Organic Long Grain Brown Rice', 'g', 100, '', 100, 2.6, 23, 0.9, 111, 'carb', { gi: 'medium', fiber: 1.8, tags: ['grain', 'whole-grain'] }),
   f('Bob\'s Red Mill', 'Creamy Rice Hot Cereal', 'g', 42, '', 42, 3, 34, 0, 150, 'carb', { gi: 'high', speed: 'fast', tags: ['grain'], peri: true }),
-  f('Bob\'s Red Mill', 'Old Fashioned Rolled Oats', 'g', 40, '', 40, 5, 27, 3, 150, 'carb', { fiber: 4, speed: 'slow', tags: ['grain', 'whole-grain'] }),
-  f('Quaker', 'Instant Oatmeal Original', 'qty', 1, 'packet', 28, 3, 19, 2, 100, 'carb', { gi: 'medium', fiber: 3, tags: ['grain'], ctx: ['Home', 'Away'] }),
+  f('Bob\'s Red Mill', 'Old Fashioned Rolled Oats', 'g', 40, '', 40, 5, 27, 3, 150, 'carb', { fiber: 4, speed: 'slow', tags: ['grain', 'whole-grain', 'oatmeal'] }),
+  f('Bob\'s Red Mill', 'Steel Cut Oats', 'g', 40, '', 40, 5, 27, 3, 150, 'carb', { fiber: 4, speed: 'slow', tags: ['grain', 'whole-grain', 'oatmeal'] }),
+  f('Bob\'s Red Mill', 'Quick Cooking Oats', 'g', 40, '', 40, 5, 27, 2.5, 150, 'carb', { gi: 'medium', fiber: 4, tags: ['grain', 'whole-grain', 'oatmeal'] }),
+  f('Quaker', 'Instant Oatmeal Original', 'qty', 1, 'packet', 28, 3, 19, 2, 100, 'carb', { gi: 'medium', fiber: 3, tags: ['grain', 'oatmeal', 'instant'], ctx: ['Home', 'Away'] }),
+  f('Quaker', 'Instant Oatmeal Maple & Brown Sugar', 'qty', 1, 'packet', 43, 4, 32, 2, 160, 'carb', { gi: 'high', fiber: 3, speed: 'fast', tags: ['grain', 'oatmeal', 'instant'], ctx: ['Home', 'Away'], peri: true }),
+  f('Quaker', 'Instant Oatmeal Apples & Cinnamon', 'qty', 1, 'packet', 35, 3, 26, 1.5, 130, 'carb', { gi: 'high', fiber: 3, speed: 'fast', tags: ['grain', 'oatmeal', 'instant'], ctx: ['Home', 'Away'], peri: true }),
+  f('Quaker', 'Instant Oatmeal Honey & Almond', 'qty', 1, 'packet', 37, 4, 26, 3, 140, 'carb', { gi: 'medium', fiber: 3, tags: ['grain', 'oatmeal', 'instant'], ctx: ['Home', 'Away'] }),
+  f('Quaker', 'Instant Oatmeal Protein Banana Nut', 'qty', 1, 'packet', 44, 10, 28, 3, 170, 'carb', { gi: 'medium', fiber: 3, tags: ['grain', 'oatmeal', 'instant'], ctx: ['Home', 'Away'] }),
+  f('Quaker', 'Old Fashioned Oats', 'g', 40, '', 40, 5, 27, 3, 150, 'carb', { fiber: 4, speed: 'slow', tags: ['grain', 'whole-grain', 'oatmeal'] }),
+  f('Kodiak Cakes', 'Instant Oatmeal Maple & Brown Sugar', 'qty', 1, 'packet', 50, 12, 30, 3, 190, 'carb', { gi: 'medium', fiber: 4, tags: ['grain', 'oatmeal', 'instant'], ctx: ['Home', 'Away'] }),
+  f('Kodiak Cakes', 'Instant Oatmeal Chocolate Chip', 'qty', 1, 'packet', 50, 12, 32, 3, 200, 'carb', { gi: 'medium', fiber: 4, tags: ['grain', 'oatmeal', 'instant'], ctx: ['Home', 'Away'] }),
   f('Kodiak Cakes', 'Power Cakes Flapjack Mix', 'g', 53, '', 53, 14, 30, 2.5, 190, 'carb', { gi: 'medium', fiber: 3, tags: ['grain', 'whole-grain'], ctx: ['Home', 'Meal Prep'] }),
   f('Generic', 'Quinoa (Cooked)', 'g', 100, '', 100, 4.4, 21, 1.9, 120, 'carb', { fiber: 2.8, tags: ['grain', 'whole-grain'] }),
 
@@ -222,10 +243,107 @@ const BARS_SNACKS: FoodEntry[] = [
   f('Celsius', 'Essential (Sparkling Orange)', 'ml', 355, 'can', 355, 0, 2, 0, 10, 'carb', { gi: 'low', speed: 'fast', tags: ['supplement', 'energy'], ctx: ['Away'] }),
 ];
 
+// ─── Peri-Training / Supplements ────────────────────────────
+
+const PERI_TRAINING: FoodEntry[] = [
+  f('Generic', 'Dextrose / Sports Drink', 'g', 30, '', 30, 0, 30, 0, 120, 'carb', { gi: 'high', speed: 'fast', tags: ['supplement', 'intra'], ctx: ['Home', 'Away'], peri: true }),
+  f('Generic', 'EAA Powder', 'g', 14, '', 14, 10, 0, 0, 40, 'protein', { speed: 'fast', tags: ['supplement', 'intra'], ctx: ['Home', 'Away'], peri: true }),
+  f('Gatorade', 'Thirst Quencher (Lemon-Lime)', 'ml', 591, 'bottle', 591, 0, 36, 0, 140, 'carb', { gi: 'high', speed: 'fast', tags: ['supplement', 'intra', 'sports-drink'], ctx: ['Away'], peri: true }),
+  f('Gatorade', 'Zero (Glacier Cherry)', 'ml', 591, 'bottle', 591, 0, 1, 0, 5, 'carb', { tags: ['supplement', 'sports-drink'], ctx: ['Away'], peri: true }),
+  f('Pedialyte', 'Sport (Lemon Lime)', 'ml', 591, 'bottle', 591, 0, 12, 0, 45, 'carb', { tags: ['supplement', 'electrolyte'], ctx: ['Away'], peri: true }),
+  f('LMNT', 'Electrolyte Mix (Citrus Salt)', 'qty', 1, 'stick', 6, 0, 0, 0, 0, 'carb', { tags: ['supplement', 'electrolyte'], ctx: ['Home', 'Away'], peri: true }),
+  f('Redcon1', 'Cluster Bomb (Intra Carb)', 'qty', 1, 'scoop', 32, 0, 25, 0, 100, 'carb', { gi: 'high', speed: 'fast', tags: ['supplement', 'intra'], peri: true }),
+  f('Highly Branched Cyclic Dextrin', 'HBCD Powder', 'g', 25, '', 25, 0, 25, 0, 100, 'carb', { gi: 'high', speed: 'fast', tags: ['supplement', 'intra'], peri: true }),
+];
+
+// ─── Cereal & Breakfast ────────────────────────────────────
+
+const CEREAL_BREAKFAST: FoodEntry[] = [
+  f('General Mills', 'Cheerios', 'g', 28, '1 cup', 28, 3, 20, 2, 100, 'carb', { gi: 'medium', fiber: 3, tags: ['cereal'], ctx: ['Home'] }),
+  f('General Mills', 'Honey Nut Cheerios', 'g', 28, '1 cup', 28, 2, 22, 1.5, 110, 'carb', { gi: 'high', fiber: 2, speed: 'fast', tags: ['cereal'], ctx: ['Home'], peri: true }),
+  f('Kellogg\'s', 'Rice Krispies', 'g', 33, '1.25 cups', 33, 2, 29, 0, 130, 'carb', { gi: 'high', speed: 'fast', tags: ['cereal'], ctx: ['Home'], peri: true }),
+  f('Kellogg\'s', 'Frosted Mini-Wheats', 'g', 59, '25 biscuits', 59, 6, 48, 1, 210, 'carb', { gi: 'medium', fiber: 7, tags: ['cereal', 'whole-grain'], ctx: ['Home'] }),
+  f('Kellogg\'s', 'Raisin Bran', 'g', 59, '1 cup', 59, 5, 46, 1, 190, 'carb', { gi: 'medium', fiber: 7, tags: ['cereal', 'whole-grain'], ctx: ['Home'] }),
+  f('Post', 'Grape-Nuts', 'g', 58, '0.5 cup', 58, 7, 47, 1, 210, 'carb', { fiber: 7, tags: ['cereal', 'whole-grain'], ctx: ['Home'] }),
+  f('Magic Spoon', 'Cocoa Cereal', 'g', 37, '1 cup', 37, 13, 15, 6, 140, 'protein', { fiber: 1, tags: ['cereal'], ctx: ['Home'] }),
+  f('Catalina Crunch', 'Dark Chocolate Cereal', 'g', 36, '0.5 cup', 36, 11, 16, 6, 120, 'protein', { fiber: 9, tags: ['cereal'], ctx: ['Home'] }),
+  f('Generic', 'Cream of Wheat (Instant)', 'g', 28, '1 packet', 28, 3, 23, 0, 100, 'carb', { gi: 'high', speed: 'fast', tags: ['grain', 'instant'], ctx: ['Home', 'Away'], peri: true }),
+  f('Generic', 'Grits (Instant)', 'g', 28, '1 packet', 28, 2, 22, 0.5, 100, 'carb', { gi: 'high', speed: 'fast', tags: ['grain', 'instant'], ctx: ['Home', 'Away'], peri: true }),
+];
+
+// ─── More Restaurant / Fast-Casual ─────────────────────────
+
+const MORE_AWAY: FoodEntry[] = [
+  f('Chick-fil-A', 'Grilled Cool Wrap', 'qty', 1, 'wrap', 294, 42, 30, 14, 350, 'protein', { tags: ['restaurant', 'chicken'], ctx: ['Restaurant', 'Away'] }),
+  f('Chick-fil-A', 'Chicken Biscuit', 'qty', 1, 'biscuit', 179, 21, 44, 18, 440, 'carb', { gi: 'high', tags: ['restaurant', 'chicken'], ctx: ['Restaurant', 'Away'] }),
+  f('Chick-fil-A', 'Hash Brown Scramble Bowl', 'qty', 1, 'bowl', 311, 31, 23, 23, 420, 'protein', { tags: ['restaurant', 'chicken'], ctx: ['Restaurant', 'Away'] }),
+  f('McDonald\'s', 'Egg McMuffin', 'qty', 1, 'sandwich', 136, 17, 29, 12, 300, 'protein', { gi: 'high', tags: ['restaurant'], ctx: ['Restaurant', 'Away'] }),
+  f('McDonald\'s', 'McChicken', 'qty', 1, 'sandwich', 143, 14, 39, 16, 400, 'protein', { gi: 'high', tags: ['restaurant'], ctx: ['Restaurant', 'Away'] }),
+  f('McDonald\'s', 'Egg White Delight McMuffin', 'qty', 1, 'sandwich', 128, 16, 29, 7, 250, 'protein', { tags: ['restaurant'], ctx: ['Restaurant', 'Away'] }),
+  f('Wendy\'s', 'Grilled Chicken Sandwich', 'qty', 1, 'sandwich', 229, 35, 36, 8, 370, 'protein', { tags: ['restaurant'], ctx: ['Restaurant', 'Away'] }),
+  f('Panera', 'Turkey Sandwich on Whole Grain', 'qty', 1, 'sandwich', 369, 30, 51, 9, 430, 'protein', { tags: ['restaurant'], ctx: ['Restaurant', 'Away'] }),
+  f('Panera', 'Power Chicken Hummus Bowl', 'qty', 1, 'bowl', 435, 36, 44, 16, 470, 'protein', { tags: ['restaurant'], ctx: ['Restaurant', 'Away'] }),
+  f('Wawa', 'Turkey Shorti Hoagie', 'qty', 1, 'hoagie', 227, 24, 40, 6, 310, 'protein', { tags: ['restaurant', 'deli'], ctx: ['Restaurant', 'Away'] }),
+  f('Jersey Mike\'s', 'Turkey & Provolone Sub (Mini)', 'qty', 1, 'sub', 185, 24, 35, 10, 350, 'protein', { tags: ['restaurant', 'deli'], ctx: ['Restaurant', 'Away'] }),
+  f('Sweetgreen', 'Harvest Bowl', 'qty', 1, 'bowl', 450, 26, 50, 25, 530, 'carb', { tags: ['restaurant', 'salad'], ctx: ['Restaurant', 'Away'] }),
+  f('Cava', 'Chicken Bowl (Greens, Hummus, Pita)', 'qty', 1, 'bowl', 450, 42, 48, 18, 540, 'protein', { tags: ['restaurant'], ctx: ['Restaurant', 'Away'] }),
+];
+
+// ─── Condiments & Sauces ───────────────────────────────────
+
+const CONDIMENTS: FoodEntry[] = [
+  f('Generic', 'Ketchup', 'g', 17, '1 tbsp', 17, 0.2, 4.1, 0, 20, 'carb', { gi: 'medium', tags: ['condiment'] }),
+  f('Generic', 'Mustard', 'g', 5, '1 tsp', 5, 0.2, 0.3, 0.2, 3, 'fat', { tags: ['condiment'] }),
+  f('Generic', 'Hot Sauce', 'ml', 5, '1 tsp', 5, 0.1, 0.1, 0, 1, 'carb', { tags: ['condiment'] }),
+  f('Huy Fong', 'Sriracha', 'g', 5, '1 tsp', 5, 0.1, 1, 0, 5, 'carb', { tags: ['condiment'] }),
+  f('Generic', 'Soy Sauce', 'ml', 15, '1 tbsp', 15, 1.3, 0.8, 0, 9, 'protein', { tags: ['condiment'] }),
+  f('Generic', 'Salsa', 'g', 30, '2 tbsp', 30, 0.5, 2, 0, 10, 'carb', { tags: ['condiment'] }),
+  f('Sabra', 'Classic Hummus', 'g', 28, '2 tbsp', 28, 1, 4, 2.5, 40, 'fat', { fiber: 1, tags: ['condiment', 'dip'] }),
+  f('Rao\'s', 'Marinara Sauce', 'g', 60, '0.25 cup', 60, 1, 4, 3, 40, 'fat', { tags: ['condiment', 'sauce'] }),
+  f('Generic', 'Ranch Dressing', 'g', 30, '2 tbsp', 30, 0.4, 1.5, 11, 110, 'fat', { tags: ['condiment', 'dressing'] }),
+  f('Walden Farms', 'Zero Cal Ranch', 'g', 30, '2 tbsp', 30, 0, 0, 0, 0, 'carb', { tags: ['condiment', 'dressing'] }),
+  f('Generic', 'Balsamic Vinaigrette', 'g', 30, '2 tbsp', 30, 0.1, 5, 4, 50, 'fat', { tags: ['condiment', 'dressing'] }),
+];
+
+// ─── Legumes & Beans ───────────────────────────────────────
+
+const LEGUMES: FoodEntry[] = [
+  f('Generic', 'Black Beans (Canned)', 'g', 130, '0.5 cup', 130, 7.5, 20, 0.5, 114, 'carb', { fiber: 7.5, tags: ['legume', 'canned'] }),
+  f('Generic', 'Chickpeas (Canned)', 'g', 120, '0.5 cup', 120, 6, 19, 2, 120, 'carb', { fiber: 5, tags: ['legume', 'canned'] }),
+  f('Generic', 'Lentils (Cooked)', 'g', 100, '', 100, 9, 20, 0.4, 116, 'carb', { fiber: 7.9, tags: ['legume'] }),
+  f('Generic', 'Kidney Beans (Canned)', 'g', 130, '0.5 cup', 130, 7.7, 20, 0.4, 112, 'carb', { fiber: 6.5, tags: ['legume', 'canned'] }),
+  f('Generic', 'Edamame (Shelled)', 'g', 100, '', 100, 11, 8.9, 5, 121, 'protein', { fiber: 5.2, tags: ['legume'] }),
+  f('Generic', 'Refried Beans', 'g', 130, '0.5 cup', 130, 7, 20, 2, 118, 'carb', { fiber: 6, tags: ['legume', 'canned'] }),
+];
+
+// ─── More Snacks & Convenience ─────────────────────────────
+
+const MORE_SNACKS: FoodEntry[] = [
+  f('Chobani', 'Flip (Almond Coco Loco)', 'qty', 1, 'cup (5.3oz)', 150, 12, 19, 8, 200, 'protein', { tags: ['dairy', 'yogurt', 'snack'], ctx: ['Home', 'Away'] }),
+  f('Yasso', 'Greek Yogurt Bar (Chocolate Fudge)', 'qty', 1, 'bar', 65, 5, 15, 2.5, 100, 'carb', { tags: ['dairy', 'frozen', 'treat'], ctx: ['Home'] }),
+  f('Built Bar', 'Protein Bar (Mint Brownie)', 'qty', 1, 'bar', 56, 17, 18, 6, 170, 'protein', { fiber: 6, tags: ['bar', 'snack'], ctx: ['Home', 'Away'], peri: true }),
+  f('Barebells', 'Protein Bar (Cookies & Cream)', 'qty', 1, 'bar', 55, 20, 18, 8, 210, 'protein', { tags: ['bar', 'snack'], ctx: ['Home', 'Away'], peri: true }),
+  f('Nick\'s', 'Protein Snack Bar (Chocolate Peanut)', 'qty', 1, 'bar', 50, 15, 15, 7, 190, 'protein', { tags: ['bar', 'snack'], ctx: ['Home', 'Away'] }),
+  f('Epic', 'Venison Sea Salt Pepper Bar', 'qty', 1, 'bar', 37, 10, 4, 3, 80, 'protein', { tags: ['bar', 'meat', 'snack'], ctx: ['Home', 'Away'] }),
+  f('Chomps', 'Original Beef Stick', 'qty', 1, 'stick', 27, 10, 0, 4, 80, 'protein', { tags: ['meat', 'snack'], ctx: ['Home', 'Away'] }),
+  f('Lenny & Larry\'s', 'The Complete Cookie (Chocolate Chip)', 'qty', 1, 'cookie', 113, 16, 54, 14, 400, 'carb', { fiber: 10, tags: ['snack', 'treat'], ctx: ['Home', 'Away'] }),
+  f('Generic', 'String Cheese', 'qty', 1, 'stick', 28, 7, 0.5, 5, 80, 'protein', { tags: ['dairy', 'snack', 'cheese'], ctx: ['Home', 'Away'] }),
+  f('Generic', 'Beef Jerky', 'g', 28, '1 oz', 28, 10, 3, 1, 70, 'protein', { tags: ['meat', 'snack'], ctx: ['Home', 'Away'] }),
+  f('Generic', 'Rice Cake (Plain)', 'qty', 1, 'cake', 9, 0.4, 7, 0.2, 35, 'carb', { gi: 'high', speed: 'fast', tags: ['grain', 'snack'], peri: true }),
+  f('Generic', 'Pretzels', 'g', 28, '1 oz', 28, 2.6, 23, 1, 108, 'carb', { gi: 'high', speed: 'fast', tags: ['snack', 'grain'], peri: true }),
+  f('Pop-Tarts', 'Frosted Strawberry', 'qty', 1, 'pastry', 50, 2, 37, 3, 200, 'carb', { gi: 'high', speed: 'fast', tags: ['snack', 'treat'], peri: true }),
+  f('Nature Valley', 'Crunchy Oats \'n Honey', 'qty', 1, 'bar pack (2)', 42, 3, 29, 6, 190, 'carb', { fiber: 2, tags: ['bar', 'snack', 'grain'], ctx: ['Home', 'Away'] }),
+  f('Generic', 'Graham Crackers', 'g', 28, '2 sheets', 28, 2, 22, 3, 118, 'carb', { gi: 'high', speed: 'fast', tags: ['snack', 'grain'], peri: true }),
+  f('Generic', 'Tortilla Chips', 'g', 28, '1 oz', 28, 2, 18, 7, 140, 'carb', { tags: ['snack', 'grain'] }),
+];
+
 // ─── Combined database ──────────────────────────────────────
 
 export const FOOD_DATABASE: FoodEntry[] = [
-  ...PROTEINS, ...CARB_FOODS, ...FAT_FOODS, ...VEGETABLES, ...AWAY_FOODS, ...BARS_SNACKS,
+  ...PROTEINS, ...CARB_FOODS, ...FAT_FOODS, ...VEGETABLES,
+  ...AWAY_FOODS, ...MORE_AWAY,
+  ...BARS_SNACKS, ...MORE_SNACKS,
+  ...PERI_TRAINING, ...CEREAL_BREAKFAST, ...CONDIMENTS, ...LEGUMES,
 ];
 
 export function getFoodsByCategory(category: FoodCategory): FoodEntry[] {
