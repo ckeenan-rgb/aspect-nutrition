@@ -55,6 +55,7 @@ interface AppState extends PersistedState {
   setShowFoodLibrary: (show: boolean) => void;
   setShowTrainingCalendar: (show: boolean) => void;
   addMeal: (date: string, meal: Meal) => void;
+  updateMeal: (date: string, meal: Meal) => void;
   removeMeal: (date: string, mealId: string) => void;
   updateMealSlot: (date: string, mealId: string, slot: MealSlot) => void;
   setProfile: (profile: UserProfile) => void;
@@ -110,11 +111,30 @@ export const useStore = create<AppState>()(
       set((state) => {
         const day = state.days[date] || createDay(date);
         const uid = state.userId;
-        if (uid) sync.saveMeal(uid, date, meal);
+        if (uid) {
+          sync.saveMeal(uid, date, meal);
+          if (meal.items) sync.saveMealItems(meal.id, meal.items);
+        }
         return {
           days: {
             ...state.days,
             [date]: { ...day, meals: [...day.meals, meal] },
+          },
+        };
+      }),
+
+    updateMeal: (date, meal) =>
+      set((state) => {
+        const day = state.days[date] || createDay(date);
+        const uid = state.userId;
+        if (uid) {
+          sync.saveMeal(uid, date, meal);
+          if (meal.items) sync.saveMealItems(meal.id, meal.items);
+        }
+        return {
+          days: {
+            ...state.days,
+            [date]: { ...day, meals: day.meals.map((m) => m.id === meal.id ? meal : m) },
           },
         };
       }),

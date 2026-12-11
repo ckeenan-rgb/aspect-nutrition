@@ -45,6 +45,33 @@ create policy "Users can insert own meals" on meals for insert with check (auth.
 create policy "Users can update own meals" on meals for update using (auth.uid() = user_id);
 create policy "Users can delete own meals" on meals for delete using (auth.uid() = user_id);
 
+-- 2b. Meal Items (individual foods per meal)
+create table meal_items (
+  id bigint generated always as identity primary key,
+  meal_id text references meals on delete cascade not null,
+  position int not null default 0,
+  food_name text not null,
+  brand text not null default '',
+  grams real not null,
+  serving_g real not null default 100,
+  protein real not null,
+  carbs real not null,
+  fat real not null,
+  calories real not null
+);
+
+create index meal_items_meal on meal_items (meal_id);
+
+alter table meal_items enable row level security;
+create policy "Users can read own meal items" on meal_items for select
+  using (exists (select 1 from meals where meals.id = meal_items.meal_id and meals.user_id = auth.uid()));
+create policy "Users can insert own meal items" on meal_items for insert
+  with check (exists (select 1 from meals where meals.id = meal_items.meal_id and meals.user_id = auth.uid()));
+create policy "Users can update own meal items" on meal_items for update
+  using (exists (select 1 from meals where meals.id = meal_items.meal_id and meals.user_id = auth.uid()));
+create policy "Users can delete own meal items" on meal_items for delete
+  using (exists (select 1 from meals where meals.id = meal_items.meal_id and meals.user_id = auth.uid()));
+
 -- 3. Daily Check-Ins
 create table daily_check_ins (
   user_id uuid references auth.users on delete cascade not null,

@@ -174,6 +174,19 @@ export function DayView() {
       name: logDraft.label,
       slot: logDraft.slot,
       calories: totalCal, protein: totalP, carbs: totalC, fat: Math.round(totalF),
+      items: logDraft.items.map((item) => {
+        const scaled = scaleFood(item);
+        return {
+          foodName: item.name,
+          brand: item.brand,
+          grams: item.grams,
+          servingG: item.origGrams,
+          protein: scaled.protein,
+          carbs: scaled.carbs,
+          fat: Math.round(scaled.fat * 10) / 10,
+          calories: scaled.calories,
+        };
+      }),
     });
     setLogDraft(null);
   }

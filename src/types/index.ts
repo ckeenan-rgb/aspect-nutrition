@@ -81,6 +81,17 @@ export interface DayData {
   meals: Meal[];
 }
 
+export interface MealItem {
+  foodName: string;
+  brand: string;
+  grams: number;
+  servingG: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  calories: number;
+}
+
 export interface Meal {
   id: string;
   name: string;
@@ -89,6 +100,7 @@ export interface Meal {
   protein: number;
   carbs: number;
   fat: number;
+  items?: MealItem[];
 }
 
 export interface MetricEntry {

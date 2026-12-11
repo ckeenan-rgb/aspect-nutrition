@@ -7,6 +7,7 @@ import type {
   FoodPreference,
   TrainingType,
   AuditEntry,
+  MealItem,
 } from '../types';
 
 export async function loadProfile(userId: string): Promise<UserProfile | null> {
@@ -49,13 +50,35 @@ export async function saveProfile(userId: string, profile: UserProfile) {
 }
 
 export async function loadMeals(userId: string): Promise<Record<string, DayData>> {
-  const { data } = await supabase
+  const { data: mealsData } = await supabase
     .from('meals')
     .select('*')
     .eq('user_id', userId);
-  if (!data) return {};
+  if (!mealsData) return {};
+
+  const mealIds = mealsData.map((r) => r.id);
+  const { data: itemsData } = mealIds.length > 0
+    ? await supabase.from('meal_items').select('*').in('meal_id', mealIds)
+    : { data: [] as any[] };
+
+  const itemsByMeal = new Map<string, MealItem[]>();
+  for (const row of itemsData ?? []) {
+    const arr = itemsByMeal.get(row.meal_id) || [];
+    arr.push({
+      foodName: row.food_name,
+      brand: row.brand,
+      grams: row.grams,
+      servingG: row.serving_g,
+      protein: row.protein,
+      carbs: row.carbs,
+      fat: row.fat,
+      calories: row.calories,
+    });
+    itemsByMeal.set(row.meal_id, arr);
+  }
+
   const days: Record<string, DayData> = {};
-  for (const row of data) {
+  for (const row of mealsData) {
     const date = row.date;
     if (!days[date]) days[date] = { date, meals: [] };
     days[date].meals.push({
@@ -66,6 +89,7 @@ export async function loadMeals(userId: string): Promise<Record<string, DayData>
       protein: row.protein,
       carbs: row.carbs,
       fat: row.fat,
+      items: itemsByMeal.get(row.id),
     });
   }
   return days;
@@ -83,6 +107,26 @@ export async function saveMeal(userId: string, date: string, meal: DayData['meal
     carbs: meal.carbs,
     fat: meal.fat,
   }, { onConflict: 'id' });
+}
+
+export async function saveMealItems(mealId: string, items: MealItem[]) {
+  await supabase.from('meal_items').delete().eq('meal_id', mealId);
+  if (items.length > 0) {
+    await supabase.from('meal_items').insert(
+      items.map((item, idx) => ({
+        meal_id: mealId,
+        position: idx,
+        food_name: item.foodName,
+        brand: item.brand,
+        grams: item.grams,
+        serving_g: item.servingG,
+        protein: item.protein,
+        carbs: item.carbs,
+        fat: item.fat,
+        calories: item.calories,
+      }))
+    );
+  }
 }
 
 export async function updateMealSlot(mealId: string, slot: string) {

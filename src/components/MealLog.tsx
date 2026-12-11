@@ -5,7 +5,7 @@ import { getTargetsForDay } from '../utils/macros';
 import { getMealTargets } from '../engine/meal-timing';
 import { MiniMacroRing } from './MacroRing';
 import type { FoodEntry } from '../engine/food-database';
-import type { Meal, MealSlot, RegularMealSlot } from '../types';
+import type { Meal, MealSlot, MealItem, RegularMealSlot } from '../types';
 
 const ALL_FOODS: (FoodEntry & { displayCategory: string })[] = FOOD_DATABASE.map((f) => ({
   ...f,
@@ -61,11 +61,13 @@ export function MealLog() {
   const foodPreferences = useStore((s) => s.foodPreferences);
   const day = useDay(selectedDate);
   const addMeal = useStore((s) => s.addMeal);
+  const updateMeal = useStore((s) => s.updateMeal);
   const removeMeal = useStore((s) => s.removeMeal);
   const updateMealSlot = useStore((s) => s.updateMealSlot);
   const addAuditEntry = useStore((s) => s.addAuditEntry);
 
   const [building, setBuilding] = useState(false);
+  const [editingMealId, setEditingMealId] = useState<string | null>(null);
   const [mealName, setMealName] = useState('');
   const [selectedSlot, setSelectedSlot] = useState<MealSlot | null>(null);
   const [items, setItems] = useState<FoodDraftItem[]>([]);
@@ -126,7 +128,45 @@ export function MealLog() {
 
   function startBuilding() {
     setBuilding(true);
+    setEditingMealId(null);
     setSelectedSlot(getNextSlot(day.meals, mealCount));
+  }
+
+  function startEditing(meal: Meal) {
+    setBuilding(true);
+    setEditingMealId(meal.id);
+    setMealName(meal.name);
+    setSelectedSlot(meal.slot ?? getNextSlot(day.meals, mealCount));
+    if (meal.items && meal.items.length > 0) {
+      setItems(meal.items.map((item) => {
+        const matched = ALL_FOODS.find((f) => f.name === item.foodName || (f.brand === item.brand && f.productName === item.foodName));
+        const food = matched ?? {
+          name: item.foodName,
+          brand: item.brand,
+          productName: item.foodName,
+          servingUnit: 'g' as const,
+          servingSize: 100,
+          servingLabel: '',
+          servingG: item.servingG,
+          protein: item.protein,
+          carbs: item.carbs,
+          fat: item.fat,
+          calories: item.calories,
+          fiber: 0,
+          gi: 'low' as const,
+          digestionSpeed: 'medium' as const,
+          category: 'protein' as const,
+          tags: [],
+          contextTags: ['Home' as const],
+          periTraining: false,
+          preBed: false,
+          displayCategory: 'Protein',
+        };
+        return { food: { ...food, displayCategory: food.displayCategory ?? food.category.charAt(0).toUpperCase() + food.category.slice(1) }, grams: item.grams };
+      }));
+    } else {
+      setItems([]);
+    }
   }
 
   function selectFood(food: FoodEntry & { displayCategory: string }) {
@@ -156,23 +196,44 @@ export function MealLog() {
     }
 
     const name = mealName.trim() || items.map((i) => i.food.productName).join(' + ');
+    const mealItems: MealItem[] = items.map((item) => {
+      const m = scaledMacros(item.food, item.grams);
+      return {
+        foodName: item.food.productName ?? item.food.name,
+        brand: item.food.brand,
+        grams: item.grams,
+        servingG: item.food.servingG,
+        protein: m.protein,
+        carbs: m.carbs,
+        fat: Math.round(m.fat * 10) / 10,
+        calories: m.calories,
+      };
+    });
+
     const meal: Meal = {
-      id: crypto.randomUUID(),
+      id: editingMealId ?? crypto.randomUUID(),
       name,
       slot: selectedSlot,
       calories: totalCal,
       protein: totalP,
       carbs: totalC,
       fat: Math.round(totalF),
+      items: mealItems,
     };
 
-    addMeal(selectedDate, meal);
-    addAuditEntry('meal_logged', `${SLOT_LABELS[selectedSlot] ?? selectedSlot}: ${name} (${totalCal}kcal)`);
+    if (editingMealId) {
+      updateMeal(selectedDate, meal);
+      addAuditEntry('meal_edited', `${SLOT_LABELS[selectedSlot] ?? selectedSlot}: ${name} (${totalCal}kcal)`);
+    } else {
+      addMeal(selectedDate, meal);
+      addAuditEntry('meal_logged', `${SLOT_LABELS[selectedSlot] ?? selectedSlot}: ${name} (${totalCal}kcal)`);
+    }
     resetBuilder();
   }
 
   function resetBuilder() {
     setBuilding(false);
+    setEditingMealId(null);
     setItems([]);
     setMealName('');
     setSelectedSlot(null);
@@ -365,7 +426,7 @@ export function MealLog() {
               </button>
               <button onClick={submitMeal} disabled={items.length === 0 || !selectedSlot}
                 className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-40 transition">
-                Submit Meal
+                {editingMealId ? 'Save Changes' : 'Submit Meal'}
               </button>
             </div>
           )}
@@ -446,12 +507,21 @@ export function MealLog() {
                               </button>
                             </div>
                           ) : (
-                            <button onClick={() => setRetagMealId(meal.id)} title="Move to another meal"
-                              className="text-zinc-300 hover:text-blue-500 transition p-1">
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M5 12h14M12 5l7 7-7 7" />
-                              </svg>
-                            </button>
+                            <>
+                              <button onClick={() => startEditing(meal)} title="Edit meal"
+                                className="text-zinc-300 hover:text-blue-500 transition p-1">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                </svg>
+                              </button>
+                              <button onClick={() => setRetagMealId(meal.id)} title="Move to another meal"
+                                className="text-zinc-300 hover:text-blue-500 transition p-1">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M5 12h14M12 5l7 7-7 7" />
+                                </svg>
+                              </button>
+                            </>
                           )}
                           <button onClick={() => removeMeal(selectedDate, meal.id)}
                             className="text-zinc-300 hover:text-red-500 transition p-1">
