@@ -75,6 +75,10 @@ export function MealLog() {
   const [showSearch, setShowSearch] = useState(false);
   const [collapsedSlots, setCollapsedSlots] = useState<Set<string>>(new Set());
   const [retagMealId, setRetagMealId] = useState<string | null>(null);
+  const [inlineEditId, setInlineEditId] = useState<string | null>(null);
+  const [inlineItems, setInlineItems] = useState<{ foodName: string; brand: string; grams: number; servingG: number; protein: number; carbs: number; fat: number; calories: number }[]>([]);
+  const [inlineSearch, setInlineSearch] = useState(false);
+  const [inlineSearchQuery, setInlineSearchQuery] = useState('');
 
   const mealCount = profile?.mealCount ?? 4;
 
@@ -132,43 +136,6 @@ export function MealLog() {
     setSelectedSlot(getNextSlot(day.meals, mealCount));
   }
 
-  function startEditing(meal: Meal) {
-    setBuilding(true);
-    setEditingMealId(meal.id);
-    setMealName(meal.name);
-    setSelectedSlot(meal.slot ?? getNextSlot(day.meals, mealCount));
-    if (meal.items && meal.items.length > 0) {
-      setItems(meal.items.map((item) => {
-        const matched = ALL_FOODS.find((f) => f.name === item.foodName || (f.brand === item.brand && f.productName === item.foodName));
-        const food = matched ?? {
-          name: item.foodName,
-          brand: item.brand,
-          productName: item.foodName,
-          servingUnit: 'g' as const,
-          servingSize: 100,
-          servingLabel: '',
-          servingG: item.servingG,
-          protein: item.protein,
-          carbs: item.carbs,
-          fat: item.fat,
-          calories: item.calories,
-          fiber: 0,
-          gi: 'low' as const,
-          digestionSpeed: 'medium' as const,
-          category: 'protein' as const,
-          tags: [],
-          contextTags: ['Home' as const],
-          periTraining: false,
-          preBed: false,
-          displayCategory: 'Protein',
-        };
-        return { food: { ...food, displayCategory: food.displayCategory ?? food.category.charAt(0).toUpperCase() + food.category.slice(1) }, grams: item.grams };
-      }));
-    } else {
-      setItems([]);
-    }
-  }
-
   function selectFood(food: FoodEntry & { displayCategory: string }) {
     setItems((prev) => [...prev, { food, grams: food.servingG }]);
     setSearchQuery('');
@@ -182,6 +149,101 @@ export function MealLog() {
   function removeItem(idx: number) {
     setItems((prev) => prev.filter((_, i) => i !== idx));
   }
+
+  function startInlineEdit(meal: Meal) {
+    if (inlineEditId === meal.id) {
+      setInlineEditId(null);
+      return;
+    }
+    setInlineEditId(meal.id);
+    setInlineItems(meal.items ? meal.items.map((it) => {
+      const ratio = it.servingG > 0 ? it.grams / it.servingG : 1;
+      const perServing = ratio > 0 ? {
+        protein: it.protein / ratio,
+        carbs: it.carbs / ratio,
+        fat: it.fat / ratio,
+        calories: it.calories / ratio,
+      } : { protein: it.protein, carbs: it.carbs, fat: it.fat, calories: it.calories };
+      return { ...it, protein: perServing.protein, carbs: perServing.carbs, fat: perServing.fat, calories: perServing.calories };
+    }) : []);
+    setInlineSearch(false);
+    setInlineSearchQuery('');
+  }
+
+  function inlineUpdateGrams(idx: number, grams: number) {
+    setInlineItems((prev) => prev.map((item, i) => i === idx ? { ...item, grams } : item));
+  }
+
+  function inlineRemoveItem(idx: number) {
+    setInlineItems((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  function inlineAddFood(food: FoodEntry & { displayCategory: string }) {
+    setInlineItems((prev) => [...prev, {
+      foodName: food.productName ?? food.name,
+      brand: food.brand,
+      grams: food.servingG,
+      servingG: food.servingG,
+      protein: food.protein,
+      carbs: food.carbs,
+      fat: food.fat,
+      calories: food.calories,
+    }]);
+    setInlineSearch(false);
+    setInlineSearchQuery('');
+  }
+
+  function inlineSave(meal: Meal) {
+    if (inlineItems.length === 0) return;
+    let totalCal = 0, totalP = 0, totalC = 0, totalF = 0;
+    const savedItems: MealItem[] = inlineItems.map((item) => {
+      const ratio = item.servingG > 0 ? item.grams / item.servingG : 0;
+      const p = Math.round(item.protein * ratio);
+      const c = Math.round(item.carbs * ratio);
+      const f = Math.round(item.fat * ratio * 10) / 10;
+      const cal = Math.round(item.calories * ratio);
+      totalP += p; totalC += c; totalF += f; totalCal += cal;
+      return { foodName: item.foodName, brand: item.brand, grams: item.grams, servingG: item.servingG, protein: p, carbs: c, fat: f, calories: cal };
+    });
+    const updated: Meal = { ...meal, calories: totalCal, protein: totalP, carbs: totalC, fat: Math.round(totalF), items: savedItems };
+    updateMeal(selectedDate, updated);
+    addAuditEntry('meal_edited', `${SLOT_LABELS[meal.slot ?? ''] ?? meal.slot ?? 'Untagged'}: ${meal.name} (${totalCal}kcal)`);
+    setInlineEditId(null);
+  }
+
+  function inlineAutoFit(meal: Meal) {
+    if (inlineItems.length === 0 || !meal.slot) return;
+    const target = perMealTargets.get(meal.slot);
+    if (!target) return;
+    const n = inlineItems.length;
+    const densities = inlineItems.map((item) => {
+      const g = item.servingG || 1;
+      return [item.protein / g, item.carbs / g, item.fat / g];
+    });
+    const b = [target.protein, target.carbs, target.fat];
+    if (n === 1) {
+      const d = densities[0];
+      const ratios = d.map((v, i) => (v > 0 ? b[i] / v : 0));
+      const best = ratios.reduce((a, r) => (r > 0 && (a === 0 || r < a) ? r : a), 0);
+      setInlineItems((prev) => prev.map((item, i) => i === 0 ? { ...item, grams: Math.max(1, Math.round(best)) } : item));
+      return;
+    }
+    const ATA: number[][] = Array.from({ length: n }, () => Array(n).fill(0));
+    const ATb: number[] = Array(n).fill(0);
+    for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) { for (let k = 0; k < 3; k++) ATA[i][j] += densities[i][k] * densities[j][k]; } for (let k = 0; k < 3; k++) ATb[i] += densities[i][k] * b[k]; }
+    const aug = ATA.map((row, i) => [...row, ATb[i]]);
+    for (let col = 0; col < n; col++) { let mx = col; for (let r = col + 1; r < n; r++) { if (Math.abs(aug[r][col]) > Math.abs(aug[mx][col])) mx = r; } [aug[col], aug[mx]] = [aug[mx], aug[col]]; const p = aug[col][col]; if (Math.abs(p) < 1e-10) continue; for (let j = col; j <= n; j++) aug[col][j] /= p; for (let r = 0; r < n; r++) { if (r === col) continue; const f = aug[r][col]; for (let j = col; j <= n; j++) aug[r][j] -= f * aug[col][j]; } }
+    const solution = aug.map((r) => Math.max(1, Math.round(r[n])));
+    setInlineItems((prev) => prev.map((item, i) => ({ ...item, grams: solution[i] ?? item.grams })));
+  }
+
+  const inlineSearchResults = useMemo(() => {
+    if (!inlineSearchQuery.trim()) return ALL_FOODS.slice(0, 20);
+    const q = inlineSearchQuery.toLowerCase();
+    return ALL_FOODS.filter(
+      (f) => f.brand.toLowerCase().includes(q) || f.productName.toLowerCase().includes(q) || f.name.toLowerCase().includes(q) || f.tags.some((t) => t.includes(q))
+    ).slice(0, 20);
+  }, [inlineSearchQuery]);
 
   function autoFitPortions() {
     if (items.length === 0 || !selectedSlot) return;
@@ -559,55 +621,159 @@ export function MealLog() {
                 {/* Card body */}
                 {!collapsed && (
                   <div className="divide-y divide-zinc-100">
-                    {meals.map((meal) => (
-                      <div key={meal.id} className="flex items-center justify-between px-4 py-2.5">
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-zinc-900 truncate">{meal.name}</p>
-                          <p className="text-[10px] text-zinc-400">
-                            {meal.calories}kcal &middot; {meal.protein}p &middot; {meal.carbs}c &middot; {meal.fat}f
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {/* Re-tag button */}
-                          {retagMealId === meal.id ? (
-                            <div className="flex gap-1 items-center">
-                              {availableSlots.filter((s) => s !== slot).map((s) => (
-                                <button key={s} onClick={() => handleRetag(meal.id, s)}
-                                  className="rounded px-2 py-1 text-[10px] font-medium bg-blue-50 text-blue-700 ring-1 ring-blue-200 hover:bg-blue-100 transition">
-                                  {SLOT_LABELS[s]?.replace('Meal ', 'M') ?? s}
-                                </button>
-                              ))}
-                              <button onClick={() => setRetagMealId(null)}
-                                className="text-[10px] text-zinc-400 hover:text-zinc-600 ml-1">
-                                Cancel
+                    {meals.map((meal) => {
+                      const isEditing = inlineEditId === meal.id;
+                      return (
+                        <div key={meal.id} className="px-4 py-2.5">
+                          {/* Meal header row */}
+                          <div className="flex items-center justify-between">
+                            <button onClick={() => startInlineEdit(meal)} className="min-w-0 text-left group">
+                              <p className="text-sm font-medium text-zinc-900 truncate group-hover:text-blue-600 transition">{meal.name}</p>
+                              <p className="text-[10px] text-zinc-400">
+                                {meal.calories}kcal &middot; {meal.protein}p &middot; {meal.carbs}c &middot; {meal.fat}f
+                              </p>
+                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {retagMealId === meal.id ? (
+                                <div className="flex gap-1 items-center">
+                                  {availableSlots.filter((s) => s !== slot).map((s) => (
+                                    <button key={s} onClick={() => handleRetag(meal.id, s)}
+                                      className="rounded px-2 py-1 text-[10px] font-medium bg-blue-50 text-blue-700 ring-1 ring-blue-200 hover:bg-blue-100 transition">
+                                      {SLOT_LABELS[s]?.replace('Meal ', 'M') ?? s}
+                                    </button>
+                                  ))}
+                                  <button onClick={() => setRetagMealId(null)}
+                                    className="text-[10px] text-zinc-400 hover:text-zinc-600 ml-1">Cancel</button>
+                                </div>
+                              ) : (
+                                <>
+                                  <button onClick={() => startInlineEdit(meal)} title={isEditing ? 'Close editor' : 'Edit meal'}
+                                    className={`transition p-1 ${isEditing ? 'text-blue-500' : 'text-zinc-300 hover:text-blue-500'}`}>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                    </svg>
+                                  </button>
+                                  <button onClick={() => setRetagMealId(meal.id)} title="Move to another meal"
+                                    className="text-zinc-300 hover:text-blue-500 transition p-1">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M5 12h14M12 5l7 7-7 7" />
+                                    </svg>
+                                  </button>
+                                </>
+                              )}
+                              <button onClick={() => removeMeal(selectedDate, meal.id)}
+                                className="text-zinc-300 hover:text-red-500 transition p-1">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                                </svg>
                               </button>
                             </div>
-                          ) : (
-                            <>
-                              <button onClick={() => startEditing(meal)} title="Edit meal"
-                                className="text-zinc-300 hover:text-blue-500 transition p-1">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                                </svg>
-                              </button>
-                              <button onClick={() => setRetagMealId(meal.id)} title="Move to another meal"
-                                className="text-zinc-300 hover:text-blue-500 transition p-1">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M5 12h14M12 5l7 7-7 7" />
-                                </svg>
-                              </button>
-                            </>
+                          </div>
+
+                          {/* Food items breakdown (read-only when not editing) */}
+                          {!isEditing && meal.items && meal.items.length > 0 && (
+                            <div className="mt-2 space-y-1">
+                              {meal.items.map((item, idx) => (
+                                <div key={idx} className="flex items-center justify-between text-[11px]">
+                                  <span className="text-zinc-500 truncate">
+                                    <span className="text-zinc-400">{item.brand}</span> — {item.foodName}
+                                  </span>
+                                  <span className="text-zinc-400 shrink-0 ml-2">
+                                    {Math.round(item.grams)}g &middot; {Math.round(item.calories)}kcal
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
                           )}
-                          <button onClick={() => removeMeal(selectedDate, meal.id)}
-                            className="text-zinc-300 hover:text-red-500 transition p-1">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                            </svg>
-                          </button>
+
+                          {/* Inline editor */}
+                          {isEditing && (
+                            <div className="mt-3 space-y-2 rounded-lg bg-zinc-50 ring-1 ring-zinc-200 p-3">
+                              {inlineItems.length === 0 ? (
+                                <p className="text-xs text-zinc-400 text-center py-2">No food items — add foods below</p>
+                              ) : (
+                                inlineItems.map((item, idx) => {
+                                  const ratio = item.servingG > 0 ? item.grams / item.servingG : 0;
+                                  const cal = Math.round(item.calories * ratio);
+                                  const p = Math.round(item.protein * ratio);
+                                  const c = Math.round(item.carbs * ratio);
+                                  const f = Math.round(item.fat * ratio * 10) / 10;
+                                  return (
+                                    <div key={idx} className="flex items-center gap-2">
+                                      <div className="flex-1 min-w-0">
+                                        <p className="text-xs font-medium text-zinc-900 truncate">
+                                          <span className="text-zinc-400 font-normal">{item.brand}</span> — {item.foodName}
+                                        </p>
+                                        <p className="text-[10px] text-zinc-400">{cal}kcal &middot; {p}p &middot; {c}c &middot; {f}f</p>
+                                      </div>
+                                      <input type="number" value={item.grams}
+                                        onChange={(e) => inlineUpdateGrams(idx, Math.max(0, Number(e.target.value) || 0))}
+                                        className="w-16 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 text-right outline-none focus:border-blue-400" />
+                                      <span className="text-[10px] text-zinc-500">g</span>
+                                      <button onClick={() => inlineRemoveItem(idx)} className="text-zinc-300 hover:text-red-500 transition p-0.5">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                          <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                                        </svg>
+                                      </button>
+                                    </div>
+                                  );
+                                })
+                              )}
+
+                              {/* Inline food search */}
+                              {inlineSearch ? (
+                                <div className="space-y-1.5">
+                                  <input autoFocus placeholder="Search foods..." value={inlineSearchQuery}
+                                    onChange={(e) => setInlineSearchQuery(e.target.value)}
+                                    className="w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 outline-none focus:border-blue-400" />
+                                  <div className="max-h-36 overflow-y-auto rounded-md border border-zinc-200 bg-white divide-y divide-zinc-100">
+                                    {inlineSearchResults.map((food) => (
+                                      <button key={food.name} onClick={() => inlineAddFood(food)}
+                                        className="flex items-center justify-between w-full px-3 py-1.5 text-left hover:bg-zinc-50 transition">
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-medium text-zinc-900 truncate">
+                                            <span className="text-zinc-400 font-normal">{food.brand}</span> — {food.productName}
+                                          </p>
+                                          <p className="text-[9px] text-zinc-400">{food.calories}kcal &middot; {food.protein}p &middot; {food.carbs}c &middot; {food.fat}f</p>
+                                        </div>
+                                        <span className="text-[10px] text-blue-600 font-medium shrink-0 ml-2">Add</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <button onClick={() => { setInlineSearch(false); setInlineSearchQuery(''); }}
+                                    className="text-[10px] text-zinc-400 hover:text-zinc-600 transition">Cancel</button>
+                                </div>
+                              ) : (
+                                <div className="flex gap-2">
+                                  <button onClick={() => setInlineSearch(true)}
+                                    className="flex-1 rounded-md bg-zinc-200 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-300 transition">
+                                    + Add Food
+                                  </button>
+                                  {meal.slot && perMealTargets.has(meal.slot) && inlineItems.length > 0 && (
+                                    <button onClick={() => inlineAutoFit(meal)}
+                                      className="rounded-md bg-emerald-50 ring-1 ring-emerald-200 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 transition">
+                                      Auto-fit
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+
+                              <div className="flex gap-2 pt-1">
+                                <button onClick={() => inlineSave(meal)} disabled={inlineItems.length === 0}
+                                  className="flex-1 rounded-md bg-blue-600 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-40 transition">
+                                  Save Changes
+                                </button>
+                                <button onClick={() => setInlineEditId(null)}
+                                  className="rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-200 transition">
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
 
                     {/* Per-meal target summary */}
                     {target && (
