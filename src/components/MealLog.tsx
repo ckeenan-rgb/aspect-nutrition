@@ -183,6 +183,63 @@ export function MealLog() {
     setItems((prev) => prev.filter((_, i) => i !== idx));
   }
 
+  function autoFitPortions() {
+    if (items.length === 0 || !selectedSlot) return;
+    const target = perMealTargets.get(selectedSlot);
+    if (!target) return;
+
+    const n = items.length;
+    // Macro density per gram for each food: [protein, carbs, fat]
+    const densities = items.map((item) => {
+      const g = item.food.servingG || 1;
+      return [item.food.protein / g, item.food.carbs / g, item.food.fat / g];
+    });
+    const b = [target.protein, target.carbs, target.fat];
+
+    if (n === 1) {
+      // Single food: scale to whichever macro is highest relative to density
+      const d = densities[0];
+      const ratios = d.map((v, i) => (v > 0 ? b[i] / v : 0));
+      const best = ratios.reduce((a, r) => (r > 0 && (a === 0 || r < a) ? r : a), 0);
+      setItems((prev) => prev.map((item, i) => i === 0 ? { ...item, grams: Math.max(1, Math.round(best)) } : item));
+      return;
+    }
+
+    // Least-squares solve: minimize ||Ax - b||^2 subject to x >= 0
+    // A = 3×n density matrix, x = grams, b = targets
+    // Normal equations: (A^T A) x = A^T b
+    const AT = densities; // n×3
+    const ATA: number[][] = Array.from({ length: n }, () => Array(n).fill(0));
+    const ATb: number[] = Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        for (let k = 0; k < 3; k++) ATA[i][j] += AT[i][k] * AT[j][k];
+      }
+      for (let k = 0; k < 3; k++) ATb[i] += AT[i][k] * b[k];
+    }
+
+    // Solve via Gaussian elimination
+    const aug = ATA.map((row, i) => [...row, ATb[i]]);
+    for (let col = 0; col < n; col++) {
+      let maxRow = col;
+      for (let row = col + 1; row < n; row++) {
+        if (Math.abs(aug[row][col]) > Math.abs(aug[maxRow][col])) maxRow = row;
+      }
+      [aug[col], aug[maxRow]] = [aug[maxRow], aug[col]];
+      const pivot = aug[col][col];
+      if (Math.abs(pivot) < 1e-10) continue;
+      for (let j = col; j <= n; j++) aug[col][j] /= pivot;
+      for (let row = 0; row < n; row++) {
+        if (row === col) continue;
+        const factor = aug[row][col];
+        for (let j = col; j <= n; j++) aug[row][j] -= factor * aug[col][j];
+      }
+    }
+
+    const solution = aug.map((row) => Math.max(1, Math.round(row[n])));
+    setItems((prev) => prev.map((item, i) => ({ ...item, grams: solution[i] ?? item.grams })));
+  }
+
   function submitMeal() {
     if (items.length === 0 || !selectedSlot) return;
 
@@ -364,6 +421,25 @@ export function MealLog() {
                   {draftTotals.calories}kcal &middot; {draftTotals.protein}p &middot; {draftTotals.carbs}c &middot; {draftTotals.fat}f
                 </span>
               </div>
+              {selectedSlot && perMealTargets.get(selectedSlot) && (() => {
+                const t = perMealTargets.get(selectedSlot)!;
+                return (
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[10px] font-bold text-zinc-400 uppercase">Target</span>
+                    <span className="text-[10px] text-zinc-400">
+                      {t.calories}kcal &middot; {t.protein}p &middot; {t.carbs}c &middot; {t.fat}f
+                    </span>
+                  </div>
+                );
+              })()}
+              {selectedSlot && perMealTargets.has(selectedSlot) && (
+                <button
+                  onClick={autoFitPortions}
+                  className="w-full rounded-lg bg-emerald-50 ring-1 ring-emerald-200 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition"
+                >
+                  Auto-fit Portions to Target
+                </button>
+              )}
             </div>
           )}
 
