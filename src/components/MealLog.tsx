@@ -5,7 +5,7 @@ import { getTargetsForDay } from '../utils/macros';
 import { getMealTargets } from '../engine/meal-timing';
 import { MiniMacroRing } from './MacroRing';
 import type { FoodEntry } from '../engine/food-database';
-import type { Meal, MealSlot, RegularMealSlot, MealTarget } from '../types';
+import type { Meal, MealSlot, RegularMealSlot } from '../types';
 
 const ALL_FOODS: (FoodEntry & { displayCategory: string })[] = FOOD_DATABASE.map((f) => ({
   ...f,

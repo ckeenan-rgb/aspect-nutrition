@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useStore } from '../store/useStore';
-import { FOOD_DATABASE, formatServing, getAllBrands } from '../engine/food-database';
+import { FOOD_DATABASE, formatServing } from '../engine/food-database';
 import type { FoodEntry } from '../engine/food-database';
 import type { FoodCategory, FoodContext, ServingUnit } from '../types';
 
