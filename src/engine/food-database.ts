@@ -108,6 +108,8 @@ const PROTEINS: FoodEntry[] = [
   f('Transparent Labs', '100% Grass-Fed Whey (Chocolate)', 'qty', 1, 'scoop', 32, 28, 1, 0.5, 120, 'protein', { speed: 'fast', tags: ['supplement', 'dairy'], peri: true }),
   f('Dymatize', 'ISO100 (Gourmet Chocolate)', 'qty', 1, 'scoop', 32, 25, 2, 0.5, 110, 'protein', { speed: 'fast', tags: ['supplement', 'dairy'], peri: true }),
   f('Generic', 'Casein Protein Powder', 'qty', 1, 'scoop', 33, 24, 3, 1, 120, 'protein', { speed: 'slow', tags: ['supplement', 'dairy', 'casein'], bed: true }),
+  f('Spoken Nutrition', 'Beef Protein Isolate (Chocolate)', 'qty', 1, 'scoop', 33, 27, 1, 0.5, 120, 'protein', { speed: 'fast', tags: ['supplement', 'beef-protein'], peri: true }),
+  f('Spoken Nutrition', 'Beef Protein Isolate (Vanilla)', 'qty', 1, 'scoop', 33, 27, 1, 0.5, 120, 'protein', { speed: 'fast', tags: ['supplement', 'beef-protein'], peri: true }),
 ];
 
 // ─── Carbs ───────────────────────────────────────────────────
